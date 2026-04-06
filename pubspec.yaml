@@ -1,0 +1,86 @@
+name: thematic_events
+description: Thematic Events - Plan Smart, Celebrate Grand
+publish_to: 'none'
+version: 1.0.1+2
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+  cupertino_icons: ^1.0.6
+  google_fonts: ^8.0.2
+  flutter_screenutil: ^5.9.3
+  image_picker: ^1.0.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/background.png
+    - assets/images/backdrop.PNG
+    - assets/images/logo.png
+    - assets/images/wedding_couple.png
+    - assets/images/login_background.png
+    - assets/images/plan_card1.png
+    - assets/images/nav_plan.png
+    - assets/images/nav_moments.png
+    - assets/images/nav_concierge.png
+    - assets/images/nav_inspire.png
+    - assets/images/nav_profile.png
+    - assets/images/Google1.png
+    - assets/images/profile_couple.png
+    - assets/images/concierge_venue.png
+    - assets/images/concierge_urgent.png
+    - assets/images/concierge_vendor.png
+    - assets/images/concierge_theme.png
+    - assets/images/concierge_budget.png
+    - assets/images/func_afterparty.png
+    - assets/images/func_sufi.png
+    - assets/images/func_phere.png
+    - assets/images/func_reception.png
+    - assets/images/func_cocktail.png
+    - assets/images/func_sangeet.png
+    - assets/images/func_mehandi.png
+    - assets/images/func_haldi.png
+    - assets/images/func_ganesh.png
+    - assets/images/icon_calendar.png
+    - assets/images/icon_heart.png
+    - assets/images/Romantic Evening Stroll.png
+    - assets/images/Like.png
+    - assets/images/Down.png
+    - assets/images/Share.png
+    - assets/images/Save.png
+    - assets/images/Planning Tips.png
+    - assets/images/Help Tickets.png
+    - assets/images/Live Chat.png
+    - assets/images/FAQs.png
+    - assets/images/Contact Us.png
+    - assets/images/User.png
+    - assets/images/Filter.png
+    - assets/images/Riya & Ashish1.PNG
+    - assets/images/Red Like.png
+    - assets/images/Edit Profile.png
+    - assets/images/Setting.png
+    - assets/images/Camera_icon.png
+    - assets/images/Expert.jpg
+    - assets/images/gear-file 1.png
+    - assets/images/user (6) 1.png
+    - assets/images/privacy (1) 1.png
+    - assets/images/bell (1) 1.png
+    - assets/images/no-cellphone-use-allowed 1.png
+    - assets/images/wedding-couple 1.png
+    - assets/images/email (3) 1.png
+    - assets/images/phone (4) 1.png
+    - assets/images/pen 1.png
+    - assets/images/Rectangle 19410.png
+    - assets/images/customer-service 1.png
+    - assets/images/download-pdf 1.png
+    - assets/images/group 2.png
