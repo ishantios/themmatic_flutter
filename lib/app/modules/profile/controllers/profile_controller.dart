@@ -1,10 +1,10 @@
 // lib/app/modules/profile/controllers/profile_controller.dart
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../../core/constant/styles.dart';
 import '../../../../providers/auth_provider.dart';
 import '../../../../providers/auth_service.dart';
-
 
 class ProfileController extends GetxController {
   final _api = AuthProvider();
@@ -42,6 +42,13 @@ class ProfileController extends GetxController {
   RxString selectedDate = ''.obs;
   RxList<String> vibes    = <String>[].obs;
   RxList<String> language = <String>[].obs;
+
+  // ── Photo observables ──────────────────────────────────────────────
+  final Rx<File?>     profilePhoto = Rx<File?>(null);
+  final RxList<File?> photos       = <File?>[null, null, null, null].obs;
+
+  // ── Cloudinary URL returned from POST /api/v1/profile/photo ───────
+  RxString photoUrl = ''.obs;
 
   @override
   void onInit() {
@@ -98,6 +105,11 @@ class ProfileController extends GetxController {
       }
     }
 
+    // ✅ Load photo_url from API response into photoUrl observable
+    if (d['photo_url'] != null && (d['photo_url'] as String).isNotEmpty) {
+      photoUrl.value = d['photo_url'];
+    }
+
     final meta = (d['meta'] as Map<String, dynamic>?) ?? {};
     profession.value = (meta['profession'] ?? '').toString();
 
@@ -117,6 +129,39 @@ class ProfileController extends GetxController {
     final habit = (onb['habit'] as Map<String, dynamic>?) ?? {};
     drink.value = _capitalise(habit['drink'] ?? '');
     smoke.value = _capitalise(habit['smoke'] ?? '');
+  }
+
+  // ── POST /api/v1/profile/photo ─────────────────────────────────────
+  Future<bool> uploadProfilePhoto() async {
+    final token = AuthService.to.token.value;
+    if (token.isEmpty) return false;
+
+    // slot 0 must have a file
+    final file = photos[0];
+    if (file == null) return false;
+
+    isLoading.value = true;
+    try {
+      final res = await _api.uploadProfilePhoto(token, file);
+      if (res.success && res.data != null) {
+        final data = res.data as Map<String, dynamic>;
+        final url  = data['photo_url'] ?? '';
+        if (url.isNotEmpty) {
+          photoUrl.value     = url;
+          profilePhoto.value = file;   // keep local File reference
+        }
+        return true;
+      } else {
+        Get.snackbar('Error', res.message);
+        return false;
+      }
+    } catch (e) {
+      debugPrint('ProfileController.uploadProfilePhoto error: $e');
+      Get.snackbar('Error', 'Photo upload failed');
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   // ── PUT /api/v1/profile ────────────────────────────────────────────
@@ -221,7 +266,7 @@ class ProfileController extends GetxController {
     switch (uiValue.toLowerCase()) {
       case 'single':       return 'single';
       case 'relationship': return 'in_a_relationship';
-      case 'engaged':      return 'its_complicated';  // closest API match; ask backend to add 'engaged'
+      case 'engaged':      return 'its_complicated';
       case 'married':      return 'married';
       case 'divorced':     return 'divorced';
       case 'widowed':      return 'widowed';
@@ -237,9 +282,9 @@ class ProfileController extends GetxController {
       case 'its_complicated':   return 'Engaged';
       case 'married':           return 'Married';
       case 'divorced':          return 'Divorced';
-      case 'separated':         return 'Divorced';    // closest UI match
+      case 'separated':         return 'Divorced';
       case 'widowed':           return 'Widowed';
-      case 'prefer_not_say':    return 'Single';      // fallback
+      case 'prefer_not_say':    return 'Single';
       default:
         for (final r in relationshipList) {
           if ((r['title'] as String).toLowerCase() == apiValue.toLowerCase()) {

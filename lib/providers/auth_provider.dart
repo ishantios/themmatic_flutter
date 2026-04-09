@@ -1,5 +1,6 @@
 // lib/app/modules/auth/providers/auth_provider.dart
 import 'dart:convert';
+import 'dart:io';
 import 'package:http/http.dart' as http;
 
 class ApiResponse {
@@ -104,6 +105,29 @@ class AuthProvider {
       String token,
       Map<String, dynamic> data,
       ) => updateProfile(token, data);
+
+  /// POST /api/v1/profile/photo — upload profile photo (multipart/form-data)
+  Future<ApiResponse> uploadProfilePhoto(String token, File photo) async {
+    final uri     = Uri.parse('$_baseUrl/api/v1/profile/photo');
+    final request = http.MultipartRequest('POST', uri);
+
+    request.headers['Authorization'] = 'Bearer $token';
+
+    request.files.add(await http.MultipartFile.fromPath(
+      'photo',
+      photo.path,
+      filename: photo.path.split('/').last,
+    ));
+
+    final streamedResponse = await request.send()
+        .timeout(const Duration(seconds: 60));
+    final httpResponse = await http.Response.fromStream(streamedResponse);
+
+    print('📡 Upload URL: $uri');
+    print('📨 Upload Response: ${httpResponse.statusCode} ${httpResponse.body}');
+
+    return _handleResponse(httpResponse);
+  }
 
   // ── Internal ───────────────────────────────────────────────────────
   ApiResponse _handleResponse(http.Response response) {

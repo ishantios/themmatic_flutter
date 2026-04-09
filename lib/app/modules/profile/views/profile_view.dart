@@ -70,7 +70,17 @@ class ProfileView extends GetView<ProfileController> {
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(20.r),
-                        child: Image.asset("assets/image/person_pic.jpg", fit: BoxFit.cover),
+                        child: Obx(() {
+                          final profile  = Get.find<ProfileController>();
+                          final url       = profile.photoUrl.value;
+                          final localFile = profile.profilePhoto.value;
+
+                          return url.isNotEmpty
+                              ? Image.network(url, fit: BoxFit.cover)
+                              : localFile != null
+                              ? Image.file(localFile, fit: BoxFit.cover)
+                              : Image.asset("assets/image/person_pic.jpg", fit: BoxFit.cover);
+                        }),
                       ),
                     ),
                     Obx(() => controller.isVerified.value

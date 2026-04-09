@@ -5,6 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../core/constant/styles.dart';
 import '../../../routes/app_pages.dart';
+import '../../profile/controllers/profile_controller.dart';
 import '../controllers/map_controller.dart';
 
 class MapView extends StatelessWidget {
@@ -143,11 +144,16 @@ class MapView extends StatelessWidget {
             padding: EdgeInsets.only(right: 14.w, left: 4.w),
             child: GestureDetector(
               onTap: () => Get.toNamed(Routes.profile),
-              child: CircleAvatar(
-                radius: 18.r,
-                backgroundImage:
-                const AssetImage("assets/image/profile_login.jpg"),
-              ),
+              child: Obx(() {
+                final profileFile =
+                    Get.find<ProfileController>().profilePhoto.value;
+                return CircleAvatar(
+                  radius: 18.r,
+                  backgroundImage: profileFile != null
+                      ? FileImage(profileFile) as ImageProvider
+                      : const AssetImage("assets/image/profile_login.jpg"),
+                );
+              }),
             ),
           ),
         ],

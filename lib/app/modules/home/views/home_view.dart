@@ -5,15 +5,9 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../../Search.dart';
 import '../../../../core/constant/styles.dart';
 import '../../../routes/app_pages.dart';
+import '../../profile/controllers/profile_controller.dart';
 import '../controllers/home_controller.dart';
 import '../../../../widget/live_crowd.dart';
-
-// ─── Design reference: iPhone 16 Pro Max – 375 × 812 ─────────────────────────
-// ScreenUtilInit must use: designSize: const Size(375, 812)
-//
-// ✅ Updated (adaptive):  AppBar | Search bar | Category icons
-// 🔒 Kept original:       Event Check-In Card | Trending Now | PageView / FlipCard
-// ─────────────────────────────────────────────────────────────────────────────
 
 class HomeView extends StatefulWidget {
   const HomeView({super.key});
@@ -46,9 +40,6 @@ class _HomeViewState extends State<HomeView> {
             child: SingleChildScrollView(
               child: Column(
                 children: [
-                  // ── Search bar ────────────────────────────────────────────
-                  // Figma Rectangle 1161: W:334 H:45 Top:95 Left:20 R:10
-                  // Group 49247: W:334 H:92 Top:48 Left:20
                   Padding(
                     padding: EdgeInsets.only(
                       left: 20.w,
@@ -252,11 +243,19 @@ class _HomeViewState extends State<HomeView> {
           padding: EdgeInsets.only(right: 14.w, left: 4.w),
           child: GestureDetector(
             onTap: () => Get.toNamed(Routes.profile),
-            child: CircleAvatar(
-              radius: 18.r,
-              backgroundImage:
-              const AssetImage("assets/image/profile_login.jpg"),
-            ),
+            child: Obx(() {
+              final profile    = Get.find<ProfileController>();
+              final url        = profile.photoUrl.value;
+              final localFile  = profile.profilePhoto.value;
+              return CircleAvatar(
+                radius: 18.r,
+                backgroundImage: url.isNotEmpty
+                    ? NetworkImage(url)  as ImageProvider
+                    : localFile != null
+                    ? FileImage(localFile) as ImageProvider
+                    : const AssetImage("assets/image/profile_login.jpg"),
+              );
+            }),
           ),
         ),
       ],

@@ -6,7 +6,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tap/app/routes/app_pages.dart';
-import '../../../../core/constant/appcolors.dart';
 import '../../profile/controllers/profile_controller.dart';
 
 class IntroDetailsController extends GetxController {
@@ -15,6 +14,7 @@ class IntroDetailsController extends GetxController {
   void selectType(String value) {
     selectedType.value = value;
   }
+
   // ── Text Controllers ──────────────────────────────────────────────
   final TextEditingController nameController  = TextEditingController();
   final TextEditingController emailController = TextEditingController();
@@ -24,13 +24,13 @@ class IntroDetailsController extends GetxController {
   var currentStep = 1.obs;
   final int totalSteps = 9;
 
-  // nextStep() is the ONLY navigation exit — always saves on last step
   void nextStep() {
     if (currentStep.value < totalSteps) {
       currentStep.value++;
     } else {
-      _saveToProfile();   // copies data
-      _submitToApi();     // fires API (non-blocking)
+      _saveToProfile();
+      _submitToApi();       // PUT profile data
+      _uploadPhotos();      // POST slot 0 photo
       Get.offAllNamed(Routes.allow);
     }
   }
@@ -62,6 +62,15 @@ class IntroDetailsController extends GetxController {
     // Lists
     profile.language.assignAll(selectedLanguages);
     profile.vibes.assignAll(selectedVibes);
+
+    // ✅ Sync all 4 photo slots to ProfileController
+    for (int i = 0; i < photos.length; i++) {
+      profile.photos[i] = photos[i];
+    }
+    profile.photos.refresh();
+
+    // ✅ Slot 0 drives the AppBar avatar
+    profile.profilePhoto.value = photos.firstWhereOrNull((p) => p != null);
   }
 
   // ── Fire PUT /api/v1/profile (non-blocking) ───────────────────────
@@ -70,6 +79,17 @@ class IntroDetailsController extends GetxController {
       await Get.find<ProfileController>().saveToApi();
     } catch (e) {
       debugPrint('IntroDetailsController._submitToApi error: $e');
+    }
+  }
+
+  // ── Upload slot 0 photo → POST /api/v1/profile/photo ─────────────
+  Future<void> _uploadPhotos() async {
+    try {
+      if (photos[0] != null) {
+        await Get.find<ProfileController>().uploadProfilePhoto();
+      }
+    } catch (e) {
+      debugPrint('IntroDetailsController._uploadPhotos error: $e');
     }
   }
 
@@ -215,19 +235,31 @@ class IntroDetailsController extends GetxController {
   RxList<File?> photos = <File?>[null, null, null, null].obs;
   final ImagePicker _picker = ImagePicker();
 
+  // ── Sync all 4 slots + avatar to ProfileController ────────────────
+  void _syncPhotosToProfile() {
+    try {
+      final profile = Get.find<ProfileController>();
+      for (int i = 0; i < photos.length; i++) {
+        profile.photos[i] = photos[i];
+      }
+      profile.photos.refresh();
+      profile.profilePhoto.value = photos.firstWhereOrNull((p) => p != null);
+    } catch (e) {
+      debugPrint('IntroDetailsController._syncPhotosToProfile error: $e');
+    }
+  }
+
   Future<void> pickImage(int index, ImageSource source) async {
-
-    // ✅ SAVE DATA BEFORE CAMERA OPENS
+    // ✅ Save form data before camera opens (Android kills state on camera launch)
     final prefs = await SharedPreferences.getInstance();
-
-    await prefs.setString("name", nameController.text);
-    await prefs.setString("profession", selectedProfession.value);
-    await prefs.setString("gender", selectedGender.value);
-    await prefs.setString("relation", selectedRelation.value);
-    await prefs.setString("email", emailController.text);
+    await prefs.setString("name",        nameController.text);
+    await prefs.setString("profession",  selectedProfession.value);
+    await prefs.setString("gender",      selectedGender.value);
+    await prefs.setString("relation",    selectedRelation.value);
+    await prefs.setString("email",       emailController.text);
     await prefs.setString("personality", selectedPersonal.value);
-    await prefs.setString("drink", selectedDrink.value);
-    await prefs.setString("smoke", selectedSmoke.value);
+    await prefs.setString("drink",       selectedDrink.value);
+    await prefs.setString("smoke",       selectedSmoke.value);
 
     if (source == ImageSource.camera) {
       final status = await Permission.camera.request();
@@ -237,28 +269,29 @@ class IntroDetailsController extends GetxController {
       }
     }
 
-    // 📸 OPEN CAMERA
     final XFile? image = await _picker.pickImage(source: source);
 
     if (image != null) {
-
-      // ✅ RESTORE DATA AFTER CAMERA CLOSE
+      // ✅ Restore form data after camera closes
       await _restoreDataFromPrefs();
 
-      final firstEmpty = photos.indexWhere((p) => p == null);
-      if (firstEmpty != -1) {
-        photos[firstEmpty] = File(image.path);
-      } else {
-        photos[index] = File(image.path);
-      }
+      final firstEmpty  = photos.indexWhere((p) => p == null);
+      final targetIndex = firstEmpty != -1 ? firstEmpty : index;
 
+      photos[targetIndex] = File(image.path);
       photos.refresh();
+
+      // ✅ Sync all 4 slots + avatar immediately so HomeView updates live
+      _syncPhotosToProfile();
     }
   }
 
   void removePhoto(int index) {
     photos[index] = null;
     photos.refresh();
+
+    // ✅ Sync all 4 slots + recalculate avatar
+    _syncPhotosToProfile();
   }
 
   bool validatePhotos() {
@@ -290,16 +323,16 @@ class IntroDetailsController extends GetxController {
     yearCtrl.dispose();
     super.onClose();
   }
+
   Future<void> _restoreDataFromPrefs() async {
     final prefs = await SharedPreferences.getInstance();
-
-    nameController.text = prefs.getString("name") ?? "";
-    selectedProfession.value = prefs.getString("profession") ?? "";
-    selectedGender.value = prefs.getString("gender") ?? "";
-    selectedRelation.value = prefs.getString("relation") ?? "";
-    emailController.text = prefs.getString("email") ?? "";
-    selectedPersonal.value = prefs.getString("personality") ?? "";
-    selectedDrink.value = prefs.getString("drink") ?? "";
-    selectedSmoke.value = prefs.getString("smoke") ?? "";
+    nameController.text      = prefs.getString("name")        ?? '';
+    selectedProfession.value = prefs.getString("profession")  ?? '';
+    selectedGender.value     = prefs.getString("gender")      ?? '';
+    selectedRelation.value   = prefs.getString("relation")    ?? '';
+    emailController.text     = prefs.getString("email")       ?? '';
+    selectedPersonal.value   = prefs.getString("personality") ?? '';
+    selectedDrink.value      = prefs.getString("drink")       ?? '';
+    selectedSmoke.value      = prefs.getString("smoke")       ?? '';
   }
 }

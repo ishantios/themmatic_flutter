@@ -52,25 +52,41 @@ class EditProfileController extends GetxController {
         .toList();
   }
 
+  // ✅ Local photos list — pre-filled from ProfileController on init
   RxList<File?> photos = <File?>[null, null, null, null].obs;
   final ImagePicker _picker = ImagePicker();
 
   Future<void> pickFromGallery(int index) async {
     final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
     if (image != null) {
-      final firstEmpty = photos.indexWhere((p) => p == null);
-      if (firstEmpty != -1) {
-        photos[firstEmpty] = File(image.path);
-      } else {
-        photos[index] = File(image.path);
-      }
+      final firstEmpty  = photos.indexWhere((p) => p == null);
+      final targetIndex = firstEmpty != -1 ? firstEmpty : index;
+      final imageFile   = File(image.path);
+
+      photos[targetIndex] = imageFile;
       photos.refresh();
+
+      // ✅ Sync back to ProfileController so avatar + profile view update
+      _syncPhotosToProfile();
     }
   }
 
   void removePhoto(int index) {
     photos[index] = null;
     photos.refresh();
+
+    // ✅ Sync back to ProfileController
+    _syncPhotosToProfile();
+  }
+
+  // ── Sync local photos → ProfileController ────────────────────────
+  void _syncPhotosToProfile() {
+    final profile = Get.find<ProfileController>();
+    for (int i = 0; i < photos.length; i++) {
+      profile.photos[i] = photos[i];
+    }
+    profile.photos.refresh();
+    profile.profilePhoto.value = photos.firstWhereOrNull((p) => p != null);
   }
 
   RxList<Map<String, String>> socialList = <Map<String, String>>[
@@ -87,23 +103,29 @@ class EditProfileController extends GetxController {
 
   // ── Save all edits to ProfileController + API ─────────────────────
   Future<void> saveProfile() async {
-    final profileController = Get.find<ProfileController>();
+    final profile = Get.find<ProfileController>();
 
-    // Copy local edits → ProfileController
-    profileController.name.value         = nameController.text.trim();
-    profileController.profession.value   = selectedProfession.value;
-    profileController.about.value        = aboutController.text.trim();
-    profileController.gender.value       = gender.value;
-    profileController.relationship.value = relationship.value;
-    profileController.personality.value  = personality.value;
-    profileController.smoke.value        = smoke.value;
-    profileController.drink.value        = drink.value;
-    profileController.selectedDate.value = selectedDate.value;
-    profileController.vibes.assignAll(selectedVibesList);
-    profileController.language.assignAll(language);
+    profile.name.value         = nameController.text.trim();
+    profile.profession.value   = selectedProfession.value;
+    profile.about.value        = aboutController.text.trim();
+    profile.gender.value       = gender.value;
+    profile.relationship.value = relationship.value;
+    profile.personality.value  = personality.value;
+    profile.smoke.value        = smoke.value;
+    profile.drink.value        = drink.value;
+    profile.selectedDate.value = selectedDate.value;
+    profile.vibes.assignAll(selectedVibesList);
+    profile.language.assignAll(language);
 
-    // Push to API
-    final ok = await profileController.saveToApi();
+    // ✅ Final photo sync before saving
+    _syncPhotosToProfile();
+
+    // ✅ Upload slot 0 if it's a local file (changed by user)
+    if (photos[0] != null) {
+      await profile.uploadProfilePhoto();
+    }
+
+    final ok = await profile.saveToApi();
     if (ok) Get.back();
   }
 
@@ -124,6 +146,12 @@ class EditProfileController extends GetxController {
     drink.value              = profile.drink.value;
     selectedDate.value       = profile.selectedDate.value;
     selectedVibe.value       = profile.vibes.isNotEmpty ? profile.vibes.first : '';
+
+    // ✅ Pre-fill photo grid from ProfileController
+    for (int i = 0; i < profile.photos.length; i++) {
+      photos[i] = profile.photos[i];
+    }
+    photos.refresh();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       language.assignAll(profile.language);

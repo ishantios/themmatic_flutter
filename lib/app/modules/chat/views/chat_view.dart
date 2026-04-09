@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import '../../../../core/constant/styles.dart';
 import '../../../routes/app_pages.dart';
+import '../../profile/controllers/profile_controller.dart';
 import '../controllers/chat_controller.dart';
 import '../views/chat_messsge.dart';
 
@@ -46,11 +47,20 @@ class ChatView extends GetView<ChatController> {
                       color: Colors.white,
                     ),
                   ),
-                  GestureDetector(
-                    onTap: () => Get.toNamed(Routes.profile),
-                    child: CircleAvatar(
-                      radius: 22.r,
-                      backgroundImage: const AssetImage("assets/image/profile_login.jpg"),
+                  Padding(
+                    padding: EdgeInsets.only(right: 1.w, left: 4.w),
+                    child: GestureDetector(
+                      onTap: () => Get.toNamed(Routes.profile),
+                      child: Obx(() {
+                        final profileFile =
+                            Get.find<ProfileController>().profilePhoto.value;
+                        return CircleAvatar(
+                          radius: 22.r,
+                          backgroundImage: profileFile != null
+                              ? FileImage(profileFile) as ImageProvider
+                              : const AssetImage("assets/image/profile_login.jpg"),
+                        );
+                      }),
                     ),
                   ),
                 ],
