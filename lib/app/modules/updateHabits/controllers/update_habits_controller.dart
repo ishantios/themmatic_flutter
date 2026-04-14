@@ -44,7 +44,7 @@ class UpdateHabitsController extends GetxController {
     editController!.drink.value = selectedDrink.value;
     editController!.smoke.value = selectedSmoke.value;
 
-    Get.toNamed(Routes.editProfile);
+    Get.back();
 
     print("✅ SCREEN CLOSED!");
   }

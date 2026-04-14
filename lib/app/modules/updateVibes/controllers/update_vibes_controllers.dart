@@ -39,7 +39,6 @@ class UpdateVibesController extends GetxController {
     }
     // ✅ renamed from vibes to selectedVibesList
     Get.find<EditProfileController>().selectedVibesList.assignAll(selectedVibes);
-    Get.find<ProfileController>().vibes.assignAll(selectedVibes);
     Get.back();
   }
 }

@@ -26,7 +26,6 @@ class UpdateGenderController extends GetxController {
       return;
     }
     Get.find<EditProfileController>().gender.value = selectedGender.value;
-    Get.find<ProfileController>().gender.value     = selectedGender.value;
     Get.back();
   }
 }

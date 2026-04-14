@@ -24,13 +24,13 @@ class HomeStateView extends GetView<HomeStateController> {
           slivers: [
             /// IMAGE APP BAR
             SliverAppBar(
-              toolbarHeight: 650.h, // ✅
+              toolbarHeight: 650.h,
               backgroundColor: Colors.transparent,
               elevation: 0,
               automaticallyImplyLeading: false,
               flexibleSpace: ClipRRect(
                 borderRadius: BorderRadius.vertical(
-                  bottom: Radius.circular(20.r), // ✅
+                  bottom: Radius.circular(20.r),
                 ),
                 child: Stack(
                   children: [
@@ -40,7 +40,6 @@ class HomeStateView extends GetView<HomeStateController> {
                       width: double.infinity,
                       height: double.infinity,
                     ),
-
                     Container(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
@@ -60,9 +59,7 @@ class HomeStateView extends GetView<HomeStateController> {
                       top: 16.h,
                       left: 16.w,
                       child: GestureDetector(
-                        onTap: () {
-                          Get.offAll(() => BottomNavView());
-                        },
+                        onTap: () => Get.offAll(() => BottomNavView()),
                         child: Container(
                           height: 32.h,
                           width: 32.w,
@@ -73,7 +70,7 @@ class HomeStateView extends GetView<HomeStateController> {
                           child: Icon(
                             Icons.arrow_back_ios_new,
                             color: Colors.white,
-                            size: 18.sp, // adjusted from 28 → responsive
+                            size: 18.sp,
                           ),
                         ),
                       ),
@@ -138,7 +135,6 @@ class HomeStateView extends GetView<HomeStateController> {
                       children: [
                         Text("Sat, 22 Nov, 7:00PM ", style: RobMed),
                         SizedBox(height: 6.h),
-
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -160,11 +156,7 @@ class HomeStateView extends GetView<HomeStateController> {
                                         color: const Color(0xFF2F5D62),
                                         borderRadius: BorderRadius.circular(6.r),
                                       ),
-                                      child: Icon(
-                                        Icons.star,
-                                        size: 14.sp,
-                                        color: Colors.white,
-                                      ),
+                                      child: Icon(Icons.star, size: 14.sp, color: Colors.white),
                                     ),
                                     SizedBox(width: 5.w),
                                     Padding(
@@ -177,7 +169,6 @@ class HomeStateView extends GetView<HomeStateController> {
                             ),
                           ],
                         ),
-
                         SizedBox(height: 10.h),
                         Text(
                           "Lorem Ipsum is simply dummy text of the printing and typesetting industry.",
@@ -197,7 +188,7 @@ class HomeStateView extends GetView<HomeStateController> {
                       height: 48.h,
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0XFFE07A5F),
+                          backgroundColor: const Color(0xFFE07A5F),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10.r),
                           ),
@@ -206,7 +197,7 @@ class HomeStateView extends GetView<HomeStateController> {
                           showDialog(
                             context: context,
                             barrierDismissible: false,
-                            builder: (context) => _premiumDialog(),
+                            builder: (context) => _PremiumDialog(),
                           );
                         },
                         child: Text("Check In", style: PopMediu),
@@ -237,10 +228,7 @@ class HomeStateView extends GetView<HomeStateController> {
                   SizedBox(height: 10.h),
                   Padding(
                     padding: EdgeInsets.only(left: 10.w),
-                    child: Text(
-                      "Lorem Ipsum is simply dummy text...",
-                      style: InterReqular,
-                    ),
+                    child: Text("Lorem Ipsum is simply dummy text...", style: InterReqular),
                   ),
 
                   SizedBox(height: 20.h),
@@ -311,23 +299,35 @@ class HomeStateView extends GetView<HomeStateController> {
       ),
     );
   }
+}
 
-  /// Dialog
-  Widget _premiumDialog() {
+// ── Premium Dialog — fully dynamic, no fixed height ──────────────────────────
+
+class _PremiumDialog extends StatelessWidget {
+  const _PremiumDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    final screenWidth  = MediaQuery.of(context).size.width;
+    final screenHeight = MediaQuery.of(context).size.height;
+
     return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16.r),
+      // let content decide height
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: screenWidth * 0.08, // 8% margin on each side
+        vertical:   screenHeight * 0.1, // keep it away from edges
       ),
-      child: Container(
-        width: 350.w,
-        height: 300.h,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10.r),
-          color: const Color(0XFFFFFFFF),
-        ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20.r),
+      ),
+      backgroundColor: Colors.white,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 24.h),
         child: Column(
+          mainAxisSize: MainAxisSize.min, // ← wraps content, no fixed height
           children: [
-            SizedBox(height: 10.h),
+
+            // ── Title row ──────────────────────────────────────────────
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -336,34 +336,64 @@ class HomeStateView extends GetView<HomeStateController> {
                   height: 32.h,
                   width: 32.w,
                 ),
-                SizedBox(width: 5.w),
-                Text("Premium Unlocked", style: SemiBoldPop),
+                SizedBox(width: 8.w),
+                Flexible(
+                  child: Text(
+                    "Premium Unlocked",
+                    style: SemiBoldPop,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
               ],
             ),
-            SizedBox(height: 15.h),
-            Divider(height: 30.h, thickness: 1),
-            Text(
-              "Congrats you got free premium membership feature",
+
+            SizedBox(height: 16.h),
+            Divider(thickness: 1, height: 1),
+            SizedBox(height: 16.h),
+
+            // ── Subtitle ───────────────────────────────────────────────
+            RichText(
               textAlign: TextAlign.center,
-              style: TextRegulaPopBlack,
+              text: TextSpan(
+                style: TextRegulaPopBlack,
+                children: [
+                  const TextSpan(text: "Congrats you got "),
+                  TextSpan(
+                    text: "free premium",
+                    style: (TextRegulaPopBlack).copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const TextSpan(text: " membership feature"),
+                ],
+              ),
             ),
+
             SizedBox(height: 20.h),
-            featureItem("Unlimited Knocks"),
-            featureItem("Unlimited Check-ins"),
-            featureItem("Unlimited Retains"),
-            Divider(height: 30.h, thickness: 1),
+
+            // ── Feature list ───────────────────────────────────────────
+            _featureItem("Unlimited Knocks"),
+            SizedBox(height: 10.h),
+            _featureItem("Unlimited Check-ins"),
+            SizedBox(height: 10.h),
+            _featureItem("Unlimited Retains"),
+
+            SizedBox(height: 20.h),
+            Divider(thickness: 1, height: 1),
+            SizedBox(height: 20.h),
+
+            // ── Continue button ────────────────────────────────────────
             GestureDetector(
               onTap: () => Get.toNamed(Routes.checkFailed),
               child: Container(
-                width: 180.w,
-                height: 40.h,
+                width: double.infinity,      // full width inside dialog
+                height: 48.h,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10.r),
-                  color: const Color(0XFFE07A5F),
+                  borderRadius: BorderRadius.circular(12.r),
+                  color: const Color(0xFFE07A5F),
                 ),
-                child: Center(
-                  child: Text("Continue", style: PopSemibold),
-                ),
+                alignment: Alignment.center,
+                child: Text("Continue", style: PopSemibold),
               ),
             ),
           ],
@@ -371,9 +401,22 @@ class HomeStateView extends GetView<HomeStateController> {
       ),
     );
   }
+
+  Widget _featureItem(String text) {
+    return Row(
+      children: [
+        Icon(Icons.check_circle, color: Colors.lightGreen, size: 18.sp),
+        SizedBox(width: 10.w),
+        Flexible(
+          child: Text(text, style: TextRegulaPopBlack),
+        ),
+      ],
+    );
+  }
 }
 
-/// Chips
+// ── Chip button ───────────────────────────────────────────────────────────────
+
 Widget _chipButton(String text, bool selected) {
   return Container(
     padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
@@ -389,20 +432,6 @@ Widget _chipButton(String text, bool selected) {
         color: selected ? Colors.white : Colors.black,
         fontWeight: FontWeight.w500,
       ),
-    ),
-  );
-}
-
-/// Feature item
-Widget featureItem(String text) {
-  return Padding(
-    padding: EdgeInsets.only(left: 21.w),
-    child: Row(
-      children: [
-        Icon(Icons.check_circle, color: Colors.lightGreen, size: 14.sp),
-        SizedBox(width: 8.w),
-        Text(text, style: TextRegulaPopBlack),
-      ],
     ),
   );
 }

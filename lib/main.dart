@@ -2,14 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:tap/language/translations.dart';
+import 'package:tap/providers/user_controller.dart';
 import 'app/routes/app_pages.dart';
 import 'app/modules/profile/controllers/profile_controller.dart';
 import 'package:tap/providers/auth_service.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   Get.put(AuthService(), permanent: true);
   Get.put(ProfileController(), permanent: true);
-
+  Get.put(UserController(), permanent: true);
   runApp(const MyApp());
 }
 

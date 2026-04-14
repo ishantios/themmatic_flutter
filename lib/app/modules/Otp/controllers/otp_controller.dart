@@ -6,7 +6,9 @@ import 'package:get/get.dart';
 import '../../../../Model/otp_verify_model.dart';
 import '../../../../providers/auth_provider.dart';
 import '../../../../providers/auth_service.dart';
+import '../../../../providers/user_controller.dart';
 import '../../../routes/app_pages.dart';
+import '../../profile/controllers/profile_controller.dart';
 
 class OtpController extends GetxController {
   final _authProvider = AuthProvider();
@@ -56,12 +58,17 @@ class OtpController extends GetxController {
     super.onClose();
   }
 
+  RxBool isNewUser = false.obs;
+
   void _readArgs() {
     final args = Get.arguments;
     if (args == null) return;
 
     final displayNumber = args['mobile'] as String? ?? '';
     final phone = args['phone'] as String? ?? '';
+    final newUser = args['is_new_user'] as bool? ?? false;
+
+    isNewUser.value = newUser; // ✅ IMPORTANT
 
     if (displayNumber != mobileNumber.value) {
       mobileNumber.value = displayNumber;
@@ -73,6 +80,23 @@ class OtpController extends GetxController {
       rawPhone.value = phone;
     }
   }
+  // void _readArgs() {
+  //   final args = Get.arguments;
+  //   if (args == null) return;
+  //
+  //   final displayNumber = args['mobile'] as String? ?? '';
+  //   final phone = args['phone'] as String? ?? '';
+  //
+  //   if (displayNumber != mobileNumber.value) {
+  //     mobileNumber.value = displayNumber;
+  //     rawPhone.value = phone;
+  //     clearOtp();
+  //     startTimer();
+  //   } else {
+  //     mobileNumber.value = displayNumber;
+  //     rawPhone.value = phone;
+  //   }
+  // }
 
   void _checkOtpCompletion() {
     isOtpComplete.value = otpControllers.every((c) => c.text.isNotEmpty);
@@ -168,7 +192,9 @@ class OtpController extends GetxController {
       errorMessage.value = 'No internet connection.';
     } on TimeoutException {
       errorMessage.value = 'Request timed out. Please try again.';
-    } catch (e) {
+    } catch (e, stackTrace) {
+      print("ERROR 👉 $e");
+      print("STACK 👉 $stackTrace");
       errorMessage.value = 'Something went wrong. Please try again.';
     } finally {
       isResending.value = false;
@@ -220,13 +246,30 @@ class OtpController extends GetxController {
             final data = OtpVerifyModel.fromJson(response.data);
             Get.put(data, permanent: true);
 
-            // ✅ ADD THIS LINE
             AuthService.to.setToken(data.token);
 
-            if (data.isNewUser) {
-              Get.offAllNamed(Routes.intro);
+            final profileResponse = await _authProvider.getProfile(data.token);
+
+            if (profileResponse.statusCode == 200 && profileResponse.success) {
+              print("Profile fetched ✅");
+              print("USER DATA 👉 ${profileResponse.data}");
+
+              // ✅ Always delete old one first, then create fresh
+              if (Get.isRegistered<ProfileController>()) {
+                Get.delete<ProfileController>(force: true);
+              }
+              final profileController = Get.put(ProfileController(), permanent: true);
+              profileController.mapFromJson(profileResponse.data);
+
+              UserController.to.setUser(profileResponse.data);
+
+              if (data.isNewUser) {
+                Get.offAllNamed(Routes.intro);
+              } else {
+                Get.offAllNamed(Routes.allow);
+              }
             } else {
-              Get.offAllNamed(Routes.intro); // change to Routes.home when ready
+              errorMessage.value = "Failed to load profile.";
             }
           } else {
             errorMessage.value = response.message;
@@ -270,7 +313,9 @@ class OtpController extends GetxController {
       errorMessage.value = 'No internet connection.';
     } on TimeoutException {
       errorMessage.value = 'Request timed out. Please try again.';
-    } catch (e) {
+    } catch (e, stackTrace) {
+      print("ERROR 👉 $e");
+      print("STACK 👉 $stackTrace");
       errorMessage.value = 'Something went wrong. Please try again.';
     } finally {
       isLoading.value = false;

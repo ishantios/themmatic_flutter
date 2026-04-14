@@ -48,9 +48,9 @@ class HomeStateController extends GetxController {
   var selectedProfession = ''.obs;
 
   // ── Step 1: Date of Birth ─────────────────────────────────────────
-  var selectedDay   = 4.obs;
-  var selectedMonth = 4.obs;
-  var selectedYear  = 1993.obs;
+  var selectedDay   = 1.obs;
+  var selectedMonth = 1.obs;
+  var selectedYear  = 2008.obs;
 
   final List<String> months = const [
     'Jan','Feb','March','April','May','June',
@@ -291,9 +291,9 @@ class HomeStateController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    selectedYear.value  = 1993;
-    selectedMonth.value = 4;
-    selectedDay.value   = 4;
+    selectedYear.value  = 2008;
+    selectedMonth.value = 1;
+    selectedDay.value   = 1;
     _updateAge();
     monthCtrl = FixedExtentScrollController(initialItem: selectedMonth.value - 1);
     dayCtrl   = FixedExtentScrollController(initialItem: selectedDay.value - 1);

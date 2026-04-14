@@ -126,12 +126,12 @@ class AppPages {
     ),
     GetPage(
       name: Routes.profile,
-      page: () => const ProfileView(),
+      page: () => ProfileView(),
       binding: ProfileBinding(),
     ),
     GetPage(
       name: Routes.editProfile,
-      page: () => EditProfileView(),
+      page: () => const EditProfileView(),
       binding: EditProfileBinding(),
     ),
     GetPage(

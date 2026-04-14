@@ -33,7 +33,7 @@ class ChatView extends GetView<ChatController> {
                     child: Center(
                       child: Image.asset(
                         'assets/image/Search.png',
-                        width: 22.w,   // 👈 adjust here
+                        width: 22.w,
                         height: 22.h,
                         fit: BoxFit.contain,
                       ),
@@ -52,12 +52,15 @@ class ChatView extends GetView<ChatController> {
                     child: GestureDetector(
                       onTap: () => Get.toNamed(Routes.profile),
                       child: Obx(() {
-                        final profileFile =
-                            Get.find<ProfileController>().profilePhoto.value;
+                        final profile    = Get.find<ProfileController>();
+                        final url        = profile.photoUrl.value;
+                        final localFile  = profile.profilePhoto.value;
                         return CircleAvatar(
-                          radius: 22.r,
-                          backgroundImage: profileFile != null
-                              ? FileImage(profileFile) as ImageProvider
+                          radius: 23.r,
+                          backgroundImage: url.isNotEmpty
+                              ? NetworkImage(url)  as ImageProvider
+                              : localFile != null
+                              ? FileImage(localFile) as ImageProvider
                               : const AssetImage("assets/image/profile_login.jpg"),
                         );
                       }),

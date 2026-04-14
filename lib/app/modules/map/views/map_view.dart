@@ -145,12 +145,15 @@ class MapView extends StatelessWidget {
             child: GestureDetector(
               onTap: () => Get.toNamed(Routes.profile),
               child: Obx(() {
-                final profileFile =
-                    Get.find<ProfileController>().profilePhoto.value;
+                final profile    = Get.find<ProfileController>();
+                final url        = profile.photoUrl.value;
+                final localFile  = profile.profilePhoto.value;
                 return CircleAvatar(
                   radius: 18.r,
-                  backgroundImage: profileFile != null
-                      ? FileImage(profileFile) as ImageProvider
+                  backgroundImage: url.isNotEmpty
+                      ? NetworkImage(url)  as ImageProvider
+                      : localFile != null
+                      ? FileImage(localFile) as ImageProvider
                       : const AssetImage("assets/image/profile_login.jpg"),
                 );
               }),

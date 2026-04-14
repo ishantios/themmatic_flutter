@@ -1,7 +1,10 @@
-// lib/app/modules/auth/providers/auth_provider.dart
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
 class ApiResponse {
   final int statusCode;
@@ -76,7 +79,7 @@ class AuthProvider {
     return _handleResponse(httpResponse);
   }
 
-  /// PUT /api/v1/profile — used for both edit-profile and onboarding submit
+  /// PUT /api/v1/profile
   Future<ApiResponse> updateProfile(
       String token,
       Map<String, dynamic> data,
@@ -91,7 +94,6 @@ class AuthProvider {
       body: jsonEncode(data),
     ).timeout(const Duration(seconds: 30));
 
-    // Debug logs — remove in production
     print('📡 URL: $uri');
     print('🔑 Token: $token');
     print('📦 Body: $data');
@@ -100,24 +102,40 @@ class AuthProvider {
     return _handleResponse(httpResponse);
   }
 
-  /// Alias kept for backward-compat — delegates to updateProfile
+  /// Alias kept for backward-compat
   Future<ApiResponse> submitOnboarding(
       String token,
       Map<String, dynamic> data,
       ) => updateProfile(token, data);
 
-  /// POST /api/v1/profile/photo — upload profile photo (multipart/form-data)
+  /// POST /api/v1/profile/photo
   Future<ApiResponse> uploadProfilePhoto(String token, File photo) async {
     final uri     = Uri.parse('$_baseUrl/api/v1/profile/photo');
     final request = http.MultipartRequest('POST', uri);
 
     request.headers['Authorization'] = 'Bearer $token';
 
-    request.files.add(await http.MultipartFile.fromPath(
-      'photo',
-      photo.path,
-      filename: photo.path.split('/').last,
-    ));
+    final fileName = photo.path.split('/').last;
+
+    // ✅ Compress image before upload to avoid 413
+    final compressedBytes = await _compressImage(photo);
+
+    if (compressedBytes != null) {
+      request.files.add(http.MultipartFile.fromBytes(
+        'photo',
+        compressedBytes,
+        filename: '${fileName.split('.').first}.jpg',
+        contentType: MediaType('image', 'jpeg'),
+      ));
+    } else {
+      // fallback to original file if compression fails
+      request.files.add(await http.MultipartFile.fromPath(
+        'photo',
+        photo.path,
+        filename: fileName,
+        contentType: MediaType('image', 'jpeg'),
+      ));
+    }
 
     final streamedResponse = await request.send()
         .timeout(const Duration(seconds: 60));
@@ -127,6 +145,23 @@ class AuthProvider {
     print('📨 Upload Response: ${httpResponse.statusCode} ${httpResponse.body}');
 
     return _handleResponse(httpResponse);
+  }
+
+  // ✅ Compress image using flutter_image_compress
+  Future<Uint8List?> _compressImage(File file) async {
+    try {
+      final result = await FlutterImageCompress.compressWithFile(
+        file.absolute.path,
+        minWidth:  800,
+        minHeight: 800,
+        quality:   85,
+        format:    CompressFormat.jpeg,
+      );
+      return result;
+    } catch (e) {
+      debugPrint('Image compression error: $e');
+      return null;
+    }
   }
 
   // ── Internal ───────────────────────────────────────────────────────

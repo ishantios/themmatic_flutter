@@ -2,14 +2,153 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:tap/core/constant/appcolors.dart';
 import '../../../../core/constant/styles.dart';
+import '../../../../widget/dob_picker_view.dart';
 import '../../../routes/app_pages.dart';
 import '../../profile/controllers/profile_controller.dart';
 import '../controllers/edit_profile_controller.dart';
 
 class EditProfileView extends GetView<EditProfileController> {
   const EditProfileView({super.key});
+
+  // ── Photo source bottom sheet (matches Figma design) ──────────────
+  void _showPhotoSheet(BuildContext context, int index) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+      ),
+      builder: (_) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 30.h),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // ── Header ──────────────────────────────────────────────
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    "Add Photos",
+                    style: PopMed.copyWith(
+                      fontSize: 20.sp,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black,
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => Get.back(),
+                    child: Icon(Icons.close, size: 22.sp, color: Colors.black),
+                  ),
+                ],
+              ),
+              SizedBox(height: 6.h),
+              Text(
+                "Try to find ones that show off your smile.",
+                style: RegReg.copyWith(fontSize: 13.sp, color: Colors.grey.shade600),
+              ),
+              SizedBox(height: 24.h),
+
+              // ── Camera option ────────────────────────────────────────
+              GestureDetector(
+                onTap: () async {
+                  Get.back();
+                  await controller.pickPhoto(index, ImageSource.camera);
+                },
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48.w,
+                      height: 48.h,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade100,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.camera_alt_outlined,
+                        color: Colors.black87,
+                        size: 22.sp,
+                      ),
+                    ),
+                    SizedBox(width: 16.w),
+                    Text(
+                      "Camera",
+                      style: PopMed.copyWith(
+                        fontSize: 16.sp,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.black,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: 14.h),
+                child: const Divider(height: 1, color: Color(0xFFEEEEEE)),
+              ),
+
+              // ── Media / Gallery option ───────────────────────────────
+              GestureDetector(
+                onTap: () async {
+                  Get.back();
+                  await controller.pickPhoto(index, ImageSource.gallery);
+                },
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48.w,
+                      height: 48.h,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade100,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.image_outlined,
+                        color: Colors.black87,
+                        size: 22.sp,
+                      ),
+                    ),
+                    SizedBox(width: 16.w),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "Media",
+                          style: PopMed.copyWith(
+                            fontSize: 16.sp,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black,
+                          ),
+                        ),
+                        SizedBox(height: 2.h),
+                        Text(
+                          "Share photos and videos",
+                          style: RegReg.copyWith(
+                            fontSize: 12.sp,
+                            color: Colors.grey.shade500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+
+              Padding(
+                padding: EdgeInsets.only(top: 14.h),
+                child: const Divider(height: 1, color: Color(0xFFEEEEEE)),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 
   void _showProfessionBottomSheet(BuildContext context) {
     final TextEditingController searchController = TextEditingController();
@@ -231,12 +370,13 @@ class EditProfileView extends GetView<EditProfileController> {
                     return Obx(() {
                       final photo = controller.photos[index];
                       return GestureDetector(
-                        onTap: () => controller.pickFromGallery(index),
+                        // ← now opens camera/media sheet instead of direct gallery
+                        onTap: () => _showPhotoSheet(context, index),
                         child: Stack(
                           children: [
                             Container(
                               decoration: BoxDecoration(
-                                color: const Color(0XFFEEEDEF),
+                                color: const Color(0xFFEEEDEF),
                                 borderRadius: BorderRadius.circular(12.r),
                                 image: photo != null
                                     ? DecorationImage(
@@ -288,7 +428,7 @@ class EditProfileView extends GetView<EditProfileController> {
               SizedBox(height: 10.h),
               Padding(
                 padding: EdgeInsets.only(left: 21.w),
-                child: Container(
+                child: SizedBox(
                   height: 50.h,
                   width: 333.w,
                   child: TextField(
@@ -405,17 +545,26 @@ class EditProfileView extends GetView<EditProfileController> {
                     padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 8.h),
                     child: GestureDetector(
                       onTap: () async {
-                        DateTime? pickedDate = await showDatePicker(
-                          context: Get.context!,
-                          initialDate: DateTime.now(),
-                          firstDate: DateTime(1900),
-                          lastDate: DateTime(2100),
+                        DateTime? existingDate;
+                        if (controller.selectedDate.value.isNotEmpty) {
+                          try {
+                            final parts = controller.selectedDate.value.split(' ');
+                            final monthNames = [
+                              'January','February','March','April','May','June',
+                              'July','August','September','October','November','December'
+                            ];
+                            final month = monthNames.indexWhere(
+                                    (m) => m.toLowerCase() == parts[0].toLowerCase()) + 1;
+                            final day  = int.parse(parts[1].replaceAll(',', ''));
+                            final year = int.parse(parts[2]);
+                            existingDate = DateTime(year, month, day);
+                          } catch (_) {}
+                        }
+                        final result = await Get.to(
+                              () => DobPickerScreen(initialDate: existingDate),
                         );
-                        if (pickedDate != null) {
-                          controller.selectedDate.value =
-                          "${_monthName(pickedDate.month)} "
-                              "${pickedDate.day.toString().padLeft(2, '0')}, "
-                              "${pickedDate.year}";
+                        if (result != null && result is DateTime) {
+                          controller.updateDobFromDate(result);
                         }
                       },
                       child: Row(
@@ -491,6 +640,10 @@ class EditProfileView extends GetView<EditProfileController> {
                 child: Obx(() => Column(
                   children: List.generate(controller.socialList.length, (index) {
                     final item = controller.socialList[index];
+                    final textController = TextEditingController(text: item['url']);
+                    textController.selection = TextSelection.fromPosition(
+                      TextPosition(offset: textController.text.length),
+                    );
                     return Padding(
                       padding: EdgeInsets.only(bottom: 15.h),
                       child: Row(
@@ -512,19 +665,34 @@ class EditProfileView extends GetView<EditProfileController> {
                           SizedBox(width: 15.w),
                           Expanded(
                             child: Container(
-                              padding: EdgeInsets.symmetric(horizontal: 15.w, vertical: 12.h),
                               height: 48.h,
                               decoration: BoxDecoration(
                                 color: Colors.transparent,
                                 borderRadius: BorderRadius.circular(12.r),
                                 border: Border.all(color: const Color(0xFF525252), width: 1),
                               ),
-                              child: GestureDetector(
-                                onTap: () => controller.openLink(item["url"]!),
-                                child: Text(
-                                  item["url"]!,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: RegReg,
+                              child: TextField(
+                                controller: textController,
+                                style: RegReg,
+                                keyboardType: TextInputType.url,
+                                onChanged: (val) => controller.updateSocialLink(index, val),
+                                decoration: InputDecoration(
+                                  hintText: 'Paste your ${item['key']} link',
+                                  hintStyle: RegReg.copyWith(color: Colors.grey.shade400),
+                                  border: InputBorder.none,
+                                  contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 15.w,
+                                    vertical: 12.h,
+                                  ),
+                                  suffixIcon: (item['url'] ?? '').isNotEmpty
+                                      ? GestureDetector(
+                                    onTap: () {
+                                      controller.updateSocialLink(index, '');
+                                      textController.clear();
+                                    },
+                                    child: Icon(Icons.close, size: 16.sp, color: Colors.grey),
+                                  )
+                                      : null,
                                 ),
                               ),
                             ),
@@ -641,9 +809,9 @@ class EditProfileView extends GetView<EditProfileController> {
 
 String _monthName(int month) {
   const months = [
-    "January", "February", "March",      "April",
-    "May",     "June",     "July",       "August",
-    "September","October", "November",   "December",
+    "January", "February", "March",    "April",
+    "May",     "June",     "July",     "August",
+    "September","October", "November", "December",
   ];
   return months[month - 1];
 }

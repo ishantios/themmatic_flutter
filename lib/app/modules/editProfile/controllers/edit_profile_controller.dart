@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../profile/controllers/profile_controller.dart';
 
@@ -52,34 +53,39 @@ class EditProfileController extends GetxController {
         .toList();
   }
 
-  // ✅ Local photos list — pre-filled from ProfileController on init
+  // ── Photos ─────────────────────────────────────────────────────────
   RxList<File?> photos = <File?>[null, null, null, null].obs;
   final ImagePicker _picker = ImagePicker();
 
-  Future<void> pickFromGallery(int index) async {
-    final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
+  /// Supports both Camera and Gallery
+  Future<void> pickPhoto(int index, ImageSource source) async {
+    if (source == ImageSource.camera) {
+      final status = await Permission.camera.request();
+      if (!status.isGranted) {
+        Get.snackbar('Permission Denied', 'Camera permission is required');
+        return;
+      }
+    }
+
+    final XFile? image = await _picker.pickImage(source: source);
     if (image != null) {
       final firstEmpty  = photos.indexWhere((p) => p == null);
       final targetIndex = firstEmpty != -1 ? firstEmpty : index;
-      final imageFile   = File(image.path);
-
-      photos[targetIndex] = imageFile;
+      photos[targetIndex] = File(image.path);
       photos.refresh();
-
-      // ✅ Sync back to ProfileController so avatar + profile view update
       _syncPhotosToProfile();
     }
   }
 
+  Future<void> pickFromGallery(int index) =>
+      pickPhoto(index, ImageSource.gallery);
+
   void removePhoto(int index) {
     photos[index] = null;
     photos.refresh();
-
-    // ✅ Sync back to ProfileController
     _syncPhotosToProfile();
   }
 
-  // ── Sync local photos → ProfileController ────────────────────────
   void _syncPhotosToProfile() {
     final profile = Get.find<ProfileController>();
     for (int i = 0; i < photos.length; i++) {
@@ -89,19 +95,51 @@ class EditProfileController extends GetxController {
     profile.profilePhoto.value = photos.firstWhereOrNull((p) => p != null);
   }
 
-  RxList<Map<String, String>> socialList = <Map<String, String>>[
-    {'image': 'assets/image/FacebookIcon.png', 'url': 'https://www.facebook.com/user...'},
-    {'image': 'assets/image/insta.png',        'url': 'https://www.instagram.com/use...'},
-    {'image': 'assets/image/in.png',           'url': 'https://www.LinkedIn.com/usern...'},
-    {'image': 'assets/image/X.png',            'url': 'https://www.twitter.com/userns...'},
-  ].obs;
-
-  Future<void> openLink(String url) async {
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) await launchUrl(uri);
+  // ── DOB ────────────────────────────────────────────────────────────
+  void updateDobFromDate(DateTime date) {
+    final month = _monthName(date.month);
+    selectedDate.value = '$month ${date.day}, ${date.year}';
+    final profile = Get.find<ProfileController>();
+    profile.selectedDate.value = selectedDate.value;
+    profile.updateAge();
   }
 
-  // ── Save all edits to ProfileController + API ─────────────────────
+  String _monthName(int m) => [
+    'January', 'February', 'March',    'April',
+    'May',     'June',     'July',     'August',
+    'September','October', 'November', 'December',
+  ][m - 1];
+
+  // ── Social Media ───────────────────────────────────────────────────
+  RxList<Map<String, String>> socialList = <Map<String, String>>[
+    {'image': 'assets/image/FacebookIcon.png', 'key': 'facebook',  'url': ''},
+    {'image': 'assets/image/insta.png',        'key': 'instagram', 'url': ''},
+    {'image': 'assets/image/in.png',           'key': 'linkedin',  'url': ''},
+    {'image': 'assets/image/X.png',            'key': 'twitter',   'url': ''},
+  ].obs;
+
+  void updateSocialLink(int index, String url) {
+    final updated = Map<String, String>.from(socialList[index]);
+    updated['url'] = url.trim();
+    socialList[index] = updated;
+    socialList.refresh();
+  }
+
+  Future<void> openLink(String url) async {
+    if (url.trim().isEmpty) return;
+    String finalUrl = url.trim();
+    if (!finalUrl.startsWith('http://') && !finalUrl.startsWith('https://')) {
+      finalUrl = 'https://$finalUrl';
+    }
+    final uri = Uri.parse(finalUrl);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else {
+      Get.snackbar('Error', 'Could not open link');
+    }
+  }
+
+  // ── Save Profile ───────────────────────────────────────────────────
   Future<void> saveProfile() async {
     final profile = Get.find<ProfileController>();
 
@@ -111,24 +149,31 @@ class EditProfileController extends GetxController {
     profile.gender.value       = gender.value;
     profile.relationship.value = relationship.value;
     profile.personality.value  = personality.value;
-    profile.smoke.value        = smoke.value;
-    profile.drink.value        = drink.value;
+    if (smoke.value.isNotEmpty) profile.smoke.value = smoke.value;
+    if (drink.value.isNotEmpty) profile.drink.value = drink.value;
     profile.selectedDate.value = selectedDate.value;
     profile.vibes.assignAll(selectedVibesList);
     profile.language.assignAll(language);
 
-    // ✅ Final photo sync before saving
+    final Map<String, String> links = {};
+    for (final item in socialList) {
+      links[item['key']!] = item['url'] ?? '';
+    }
+    profile.socialLinks.assignAll(links);
+
+    profile.updateAge();
     _syncPhotosToProfile();
 
-    // ✅ Upload slot 0 if it's a local file (changed by user)
     if (photos[0] != null) {
-      await profile.uploadProfilePhoto();
+      final uploadOk = await profile.uploadProfilePhoto();
+      if (!uploadOk) return;
     }
 
     final ok = await profile.saveToApi();
     if (ok) Get.back();
   }
 
+  // ── Init ───────────────────────────────────────────────────────────
   @override
   void onInit() {
     super.onInit();
@@ -147,11 +192,21 @@ class EditProfileController extends GetxController {
     selectedDate.value       = profile.selectedDate.value;
     selectedVibe.value       = profile.vibes.isNotEmpty ? profile.vibes.first : '';
 
-    // ✅ Pre-fill photo grid from ProfileController
     for (int i = 0; i < profile.photos.length; i++) {
       photos[i] = profile.photos[i];
     }
     photos.refresh();
+
+    final savedSocials = profile.socialLinks;
+    for (int i = 0; i < socialList.length; i++) {
+      final key = socialList[i]['key']!;
+      if (savedSocials.containsKey(key)) {
+        final updated = Map<String, String>.from(socialList[i]);
+        updated['url'] = savedSocials[key] ?? '';
+        socialList[i] = updated;
+      }
+    }
+    socialList.refresh();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       language.assignAll(profile.language);

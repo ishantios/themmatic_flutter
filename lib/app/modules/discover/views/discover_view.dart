@@ -4,8 +4,11 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/constant/styles.dart';
+import '../../../../providers/auth_service.dart';
+import '../../../../providers/user_controller.dart';
 import '../../../../widget/smash.dart';
 import '../../../routes/app_pages.dart';
+import '../../profile/controllers/profile_controller.dart';
 import '../controllers/discover_controller.dart';
 
 class DiscoverView extends GetView<DiscoverController> {
@@ -231,7 +234,13 @@ class DiscoverView extends GetView<DiscoverController> {
                             borderRadius: BorderRadius.circular(15.r),
                           ),
                         ),
-                        onPressed: () => Get.toNamed(Routes.onboarding),
+                        onPressed: () {
+                          UserController.to.clearUser();
+                          AuthService.to.setToken('');
+                          // ✅ Force delete so fresh data loads on next login
+                          Get.delete<ProfileController>(force: true);
+                          Get.offAllNamed(Routes.onboarding);
+                        },
                         child: Text(
                           "Yes",
                           style: TextStyle(

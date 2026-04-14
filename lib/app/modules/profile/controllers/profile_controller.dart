@@ -33,7 +33,7 @@ class ProfileController extends GetxController {
   // ── Observables ────────────────────────────────────────────────────
   RxString name         = ''.obs;
   RxString profession   = ''.obs;
-  RxString about        = ''.obs;
+  RxString about        = ''.obs;   // maps to meta.onboarding.what_brings_you_here
   RxString gender       = ''.obs;
   RxString relationship = ''.obs;
   RxString personality  = ''.obs;
@@ -47,13 +47,46 @@ class ProfileController extends GetxController {
   final Rx<File?>     profilePhoto = Rx<File?>(null);
   final RxList<File?> photos       = <File?>[null, null, null, null].obs;
 
-  // ── Cloudinary URL returned from POST /api/v1/profile/photo ───────
+  // ── Cloudinary URL ─────────────────────────────────────────────────
   RxString photoUrl = ''.obs;
+
+  // ── Social links map — keys match API: instagram/linkedin/twitter/facebook
+  RxMap<String, String> socialLinks = <String, String>{
+    'facebook':  '',
+    'instagram': '',
+    'linkedin':  '',
+    'twitter':   '',
+  }.obs;
 
   @override
   void onInit() {
     super.onInit();
     loadFromApi();
+  }
+
+  // ── Reset ──────────────────────────────────────────────────────────
+  void _resetFields() {
+    name.value         = '';
+    profession.value   = '';
+    about.value        = '';
+    gender.value       = '';
+    relationship.value = '';
+    personality.value  = '';
+    smoke.value        = '';
+    drink.value        = '';
+    selectedDate.value = '';
+    photoUrl.value     = '';
+    ageObs.value       = 0;
+    vibes.clear();
+    language.clear();
+    photos.assignAll([null, null, null, null]);
+    profilePhoto.value = null;
+    socialLinks.assignAll({
+      'facebook':  '',
+      'instagram': '',
+      'linkedin':  '',
+      'twitter':   '',
+    });
   }
 
   // ── Age helper ─────────────────────────────────────────────────────
@@ -77,7 +110,8 @@ class ProfileController extends GetxController {
     try {
       final res = await _api.getProfile(token);
       if (res.success && res.data != null) {
-        _mapFromJson(res.data as Map<String, dynamic>);
+        _resetFields();
+        mapFromJson(res.data as Map<String, dynamic>);
       } else {
         debugPrint('loadFromApi failed: ${res.message}');
       }
@@ -89,12 +123,24 @@ class ProfileController extends GetxController {
   }
 
   // ── Map API response → observables ────────────────────────────────
-  void _mapFromJson(Map<String, dynamic> d) {
+  // API shape:
+  // {
+  //   name, gender, dob, relationship_status, photo_url,
+  //   meta: {
+  //     profession,
+  //     habits: { drink, smoke },   ← may be null
+  //     socials: { instagram, linkedin, twitter, facebook },
+  //     onboarding: {
+  //       what_brings_you_here, languages, vibes,
+  //       personality, habit: { drink, smoke }
+  //     }
+  //   }
+  // }
+  void mapFromJson(Map<String, dynamic> d) {
     name.value         = d['name'] ?? '';
     gender.value       = _genderFromApi(d['gender'] ?? '');
     relationship.value = _relationshipFromApi(d['relationship_status'] ?? '');
 
-    // "1993-04-04T00:00:00.000Z" → "April 04, 1993"
     if (d['dob'] != null) {
       final dob = DateTime.tryParse(d['dob']);
       if (dob != null) {
@@ -105,15 +151,29 @@ class ProfileController extends GetxController {
       }
     }
 
-    // ✅ Load photo_url from API response into photoUrl observable
     if (d['photo_url'] != null && (d['photo_url'] as String).isNotEmpty) {
       photoUrl.value = d['photo_url'];
     }
 
+    // ── meta ──────────────────────────────────────────────────────────
     final meta = (d['meta'] as Map<String, dynamic>?) ?? {};
     profession.value = (meta['profession'] ?? '').toString();
 
+    // ── meta.socials (NOT top-level social_links) ─────────────────────
+    final socials = (meta['socials'] as Map<String, dynamic>?) ?? {};
+    socialLinks.assignAll({
+      'facebook':  (socials['facebook']  ?? '').toString(),
+      'instagram': (socials['instagram'] ?? '').toString(),
+      'linkedin':  (socials['linkedin']  ?? '').toString(),
+      'twitter':   (socials['twitter']   ?? '').toString(),
+    });
+
+    // ── meta.onboarding ───────────────────────────────────────────────
     final onb = (meta['onboarding'] as Map<String, dynamic>?) ?? {};
+
+    // about / bio — stored as what_brings_you_here
+    about.value = (onb['what_brings_you_here'] ?? '').toString();
+
     personality.value = _capitalise(onb['personality'] ?? '');
 
     final langs = onb['languages'];
@@ -126,9 +186,15 @@ class ProfileController extends GetxController {
       vibes.assignAll(vibesList.map((e) => _capitalise(e.toString())));
     }
 
-    final habit = (onb['habit'] as Map<String, dynamic>?) ?? {};
-    drink.value = _capitalise(habit['drink'] ?? '');
-    smoke.value = _capitalise(habit['smoke'] ?? '');
+    // habits: prefer meta.habits, fallback to onboarding.habit
+    final metaHabits = (meta['habits'] as Map<String, dynamic>?) ?? {};
+    final onbHabit   = (onb['habit']  as Map<String, dynamic>?) ?? {};
+
+    final drinkVal = metaHabits['drink'] ?? onbHabit['drink'] ?? '';
+    final smokeVal = metaHabits['smoke'] ?? onbHabit['smoke'] ?? '';
+
+    drink.value = _capitalise(drinkVal.toString());
+    smoke.value = _capitalise(smokeVal.toString());
   }
 
   // ── POST /api/v1/profile/photo ─────────────────────────────────────
@@ -136,7 +202,6 @@ class ProfileController extends GetxController {
     final token = AuthService.to.token.value;
     if (token.isEmpty) return false;
 
-    // slot 0 must have a file
     final file = photos[0];
     if (file == null) return false;
 
@@ -148,7 +213,7 @@ class ProfileController extends GetxController {
         final url  = data['photo_url'] ?? '';
         if (url.isNotEmpty) {
           photoUrl.value     = url;
-          profilePhoto.value = file;   // keep local File reference
+          profilePhoto.value = file;
         }
         return true;
       } else {
@@ -175,8 +240,30 @@ class ProfileController extends GetxController {
     isLoading.value = true;
     try {
       final body = _buildBody();
-      final res  = await _api.updateProfile(token, body);
+      debugPrint('>>> BODY SENT TO API: $body');
+      final res = await _api.updateProfile(token, body);
       if (res.success) {
+        // snapshot values that might not be returned by server
+        final savedDrink   = drink.value;
+        final savedSmoke   = smoke.value;
+        final savedAbout   = about.value;
+        final savedSocials = Map<String, String>.from(socialLinks);
+
+        if (res.data != null) {
+          mapFromJson(res.data as Map<String, dynamic>);
+        }
+
+        // restore if server didn't echo them back
+        if (drink.value.isEmpty && savedDrink.isNotEmpty) drink.value = savedDrink;
+        if (smoke.value.isEmpty && savedSmoke.isNotEmpty) smoke.value = savedSmoke;
+        if (about.value.isEmpty && savedAbout.isNotEmpty) about.value = savedAbout;
+
+        savedSocials.forEach((key, val) {
+          if (val.isNotEmpty && (socialLinks[key]?.isEmpty ?? true)) {
+            socialLinks[key] = val;
+          }
+        });
+
         Get.snackbar(
           'Success', 'Profile updated!',
           backgroundColor: const Color(0xFF2F5D62),
@@ -197,7 +284,20 @@ class ProfileController extends GetxController {
     }
   }
 
-  // ── Build PUT body ─────────────────────────────────────────────────
+  // ── Build PUT body — matches the POST shape the API accepts ───────
+  // {
+  //   name, gender, dob, relationship_status,
+  //   meta: {
+  //     profession,
+  //     socials: { ... },          ← NOT social_links at root
+  //     onboarding: {
+  //       what_brings_you_here,   ← about / bio
+  //       languages, vibes, personality,
+  //       step, completed,
+  //       habit: { drink, smoke }
+  //     }
+  //   }
+  // }
   Map<String, dynamic> _buildBody() {
     String dobStr = '';
     if (selectedDate.value.isNotEmpty) {
@@ -210,6 +310,11 @@ class ProfileController extends GetxController {
       } catch (_) {}
     }
 
+    final habitMap = {
+      'drink': drink.value.toLowerCase(),
+      'smoke': smoke.value.toLowerCase(),
+    };
+
     return {
       'name':                name.value.trim(),
       'gender':              _genderToApi(gender.value),
@@ -217,16 +322,21 @@ class ProfileController extends GetxController {
       'relationship_status': _relationshipToApi(relationship.value),
       'meta': {
         'profession': profession.value,
+        // socials lives inside meta — matches API shape
+        'socials': {
+          'facebook':  socialLinks['facebook']  ?? '',
+          'instagram': socialLinks['instagram'] ?? '',
+          'linkedin':  socialLinks['linkedin']  ?? '',
+          'twitter':   socialLinks['twitter']   ?? '',
+        },
         'onboarding': {
+          'what_brings_you_here': about.value.trim(), // about / bio
           'languages':   language.toList(),
           'vibes':       vibes.map((v) => v.toLowerCase()).toList(),
           'personality': personality.value.toLowerCase(),
           'step':        9,
           'completed':   true,
-          'habit': {
-            'drink': drink.value.toLowerCase(),
-            'smoke': smoke.value.toLowerCase(),
-          },
+          'habit':       habitMap,
         },
       },
     };
@@ -245,12 +355,12 @@ class ProfileController extends GetxController {
   // ── Gender: API → UI ───────────────────────────────────────────────
   String _genderFromApi(String apiValue) {
     switch (apiValue.toLowerCase()) {
-      case 'male':                       return 'Man';
-      case 'female':                     return 'Woman';
+      case 'male':        return 'Man';
+      case 'female':      return 'Woman';
       case 'other':
       case 'nonbinary':
       case 'non_binary':
-      case 'non binary':                 return 'Non Binary';
+      case 'non binary':  return 'Non Binary';
       default:
         for (final g in genderList) {
           if ((g['title'] as String).toLowerCase() == apiValue.toLowerCase()) {
@@ -316,7 +426,7 @@ class ProfileController extends GetxController {
   }
 }
 
-// ── Helper Widgets ──────────────────────────────────────────────────────────
+// ── Helper Widgets ─────────────────────────────────────────────────────────
 
 class GenderProfile extends StatelessWidget {
   final String title;
@@ -335,21 +445,3 @@ class GenderProfile extends StatelessWidget {
     );
   }
 }
-
-Widget vibeChip(String text) => Container(
-  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-  decoration: BoxDecoration(
-    color: const Color(0xFFE6F3F4),
-    borderRadius: BorderRadius.circular(12),
-  ),
-  child: Text(text),
-);
-
-Widget languageChip(String text) => Container(
-  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-  decoration: BoxDecoration(
-    color: const Color(0xFFE6F3F4),
-    borderRadius: BorderRadius.circular(12),
-  ),
-  child: Text(text),
-);
