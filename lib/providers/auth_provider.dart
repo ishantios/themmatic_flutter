@@ -163,7 +163,24 @@ class AuthProvider {
       return null;
     }
   }
+  Future<ApiResponse> submitPhotoVerification(String token) async {
+    final uri = Uri.parse('$_baseUrl/api/v1/profile/photo-verification');
+    final httpResponse = await http.post(
+      uri,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode({'photo_verified': true}), // ✅ correct body
+    ).timeout(const Duration(seconds: 30));
 
+    print('📡 photo-verification URL: $uri');
+    print('🔑 Token: $token');
+    print('📨 Status: ${httpResponse.statusCode}');
+    print('📨 Body: ${httpResponse.body}');
+
+    return _handleResponse(httpResponse);
+  }
   // ── Internal ───────────────────────────────────────────────────────
   ApiResponse _handleResponse(http.Response response) {
     final int statusCode = response.statusCode;

@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../providers/auth_provider.dart';
+import '../../../providers/auth_service.dart';
 import 'face_detector_service.dart';
 import 'camera_view.dart';
 
@@ -13,6 +15,7 @@ class FaceVerificationScreen extends StatefulWidget {
 
 class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
   final FaceDetectorService _service = FaceDetectorService();
+  final AuthProvider _authProvider = AuthProvider();
 
   File? _uploadedImage;
   File? _cameraImage;
@@ -24,7 +27,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
     _service.loadModel();
   }
 
-  // 📸 Capture First Image (instead of gallery)
+  // 📸 Capture First Image
   Future<void> _captureUploadedImage() async {
     try {
       final File? result = await Get.to(() => const CameraView());
@@ -109,7 +112,23 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
       final double percentageScore = match.confidence * 100;
 
       if (match.matched && match.confidence >= 0.80) {
-        // ✅ Verified
+        // ✅ Hit photo-verification API
+        final String authToken = AuthService.to.token.value;
+        final ApiResponse apiResponse =
+        await _authProvider.submitPhotoVerification(authToken);
+
+        if (!apiResponse.success) {
+          Get.snackbar(
+            "Verification Failed",
+            apiResponse.message,
+            snackPosition: SnackPosition.BOTTOM,
+            backgroundColor: Colors.red.shade400,
+            colorText: Colors.white,
+          );
+          return;
+        }
+
+        // ✅ All good — go back with result
         Get.back(result: {
           'matched': true,
           'confidence': match.confidence,
