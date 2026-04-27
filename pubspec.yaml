@@ -51,6 +51,7 @@ dependencies:
   flutter_slidable: ^4.0.3
   fl_chart: ^1.1.1
   google_maps_flutter: ^2.14.2
+  geocoding: ^3.0.0
   flutter_map: ^8.2.2
   latlong2: ^0.9.1
   flutter_svg: ^2.2.3

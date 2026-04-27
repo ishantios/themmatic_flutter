@@ -16,6 +16,7 @@ class ChatView extends GetView<ChatController> {
     return Scaffold(
       backgroundColor: const Color(0xFF2E4A52),
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             Padding(

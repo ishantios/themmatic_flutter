@@ -7,11 +7,15 @@ import 'app/routes/app_pages.dart';
 import 'app/modules/profile/controllers/profile_controller.dart';
 import 'package:tap/providers/auth_service.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  Get.put(AuthService(), permanent: true);
+
+  final authService = Get.put(AuthService(), permanent: true);
+  await authService.loadToken(); // 🔥 MOST IMPORTANT
+
   Get.put(ProfileController(), permanent: true);
   Get.put(UserController(), permanent: true);
+
   runApp(const MyApp());
 }
 
@@ -28,7 +32,9 @@ class MyApp extends StatelessWidget {
         return GetMaterialApp(
           debugShowCheckedModeBanner: false,
           title: 'Tap',
-          initialRoute: AppPages.INITIAL,
+          initialRoute: AuthService.to.isLoggedIn
+              ? Routes.BottomNavView
+              : Routes.onboarding,
           getPages: AppPages.routes,
           translations: AppTranslations(),
           locale: const Locale('en', 'US'),

@@ -29,4 +29,5 @@ abstract class Routes {
   static const addStory = "/addStory";
   static const updateVibes = '/update-vibes';
   static const otherProfile       = '/other-profile';
+  static const BottomNavView       = '/bottom-nav-view';
 }

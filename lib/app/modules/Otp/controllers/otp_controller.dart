@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../Model/otp_verify_model.dart';
 import '../../../../providers/auth_provider.dart';
 import '../../../../providers/auth_service.dart';
@@ -246,7 +247,9 @@ class OtpController extends GetxController {
             final data = OtpVerifyModel.fromJson(response.data);
             Get.put(data, permanent: true);
 
-            AuthService.to.setToken(data.token);
+            await AuthService.to.setToken(data.token);
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setString('token', data.token);
 
             final profileResponse = await _authProvider.getProfile(data.token);
 

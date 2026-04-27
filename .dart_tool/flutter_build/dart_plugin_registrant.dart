@@ -8,6 +8,7 @@
 import 'dart:io'; // flutter_ignore: dart_io_import.
 import 'package:camera_android_camerax/camera_android_camerax.dart' as camera_android_camerax;
 import 'package:flutter_image_compress_common/flutter_image_compress_common.dart' as flutter_image_compress_common;
+import 'package:geocoding_android/geocoding_android.dart' as geocoding_android;
 import 'package:geolocator_android/geolocator_android.dart' as geolocator_android;
 import 'package:google_maps_flutter_android/google_maps_flutter_android.dart' as google_maps_flutter_android;
 import 'package:image_picker_android/image_picker_android.dart' as image_picker_android;
@@ -16,6 +17,7 @@ import 'package:shared_preferences_android/shared_preferences_android.dart' as s
 import 'package:url_launcher_android/url_launcher_android.dart' as url_launcher_android;
 import 'package:camera_avfoundation/camera_avfoundation.dart' as camera_avfoundation;
 import 'package:flutter_image_compress_common/flutter_image_compress_common.dart' as flutter_image_compress_common;
+import 'package:geocoding_ios/geocoding_ios.dart' as geocoding_ios;
 import 'package:geolocator_apple/geolocator_apple.dart' as geolocator_apple;
 import 'package:google_maps_flutter_ios/google_maps_flutter_ios.dart' as google_maps_flutter_ios;
 import 'package:image_picker_ios/image_picker_ios.dart' as image_picker_ios;
@@ -65,6 +67,15 @@ class _PluginRegistrant {
       } catch (err) {
         print(
           '`flutter_image_compress_common` threw an error: $err. '
+          'The app may not function as expected until you remove this plugin from pubspec.yaml'
+        );
+      }
+
+      try {
+        geocoding_android.GeocodingAndroid.registerWith();
+      } catch (err) {
+        print(
+          '`geocoding_android` threw an error: $err. '
           'The app may not function as expected until you remove this plugin from pubspec.yaml'
         );
       }
@@ -138,6 +149,15 @@ class _PluginRegistrant {
       } catch (err) {
         print(
           '`flutter_image_compress_common` threw an error: $err. '
+          'The app may not function as expected until you remove this plugin from pubspec.yaml'
+        );
+      }
+
+      try {
+        geocoding_ios.GeocodingIOS.registerWith();
+      } catch (err) {
+        print(
+          '`geocoding_ios` threw an error: $err. '
           'The app may not function as expected until you remove this plugin from pubspec.yaml'
         );
       }

@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:geocoding/geocoding.dart';
 
 import '../../../../Model/event_model.dart';
 
@@ -60,6 +62,81 @@ class HomeController extends GetxController {
   Timer? timer;
   final random = Random();
 
+  // ── Location ──────────────────────────────────────────────────
+  var cityName = 'Allow location'.obs;
+
+  // Recent locations list — dynamic, updated when user selects a city
+  final List<Map<String, String>> recentLocations = [];
+
+  /// Add a location to recent list (avoids duplicates, max 5)
+  void addRecentLocation(String city, String state) {
+    recentLocations.removeWhere((e) => e["city"] == city);
+    recentLocations.insert(0, {"city": city, "state": state});
+    if (recentLocations.length > 5) {
+      recentLocations.removeLast();
+    }
+  }
+
+  Future<void> detectLocation() async {
+    try {
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        cityName.value = 'Turn on location';
+        return;
+      }
+
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          cityName.value = 'Permission Denied';
+          return;
+        }
+      }
+      if (permission == LocationPermission.deniedForever) {
+        cityName.value = 'Permission Denied';
+        return;
+      }
+
+      // Try last known position first (instant)
+      Position? pos = await Geolocator.getLastKnownPosition();
+
+      // Fall back to current position with timeout
+      pos ??= await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.low,
+      ).timeout(
+        const Duration(seconds: 10),
+        onTimeout: () => throw Exception('Location timeout'),
+      );
+
+      final placemarks = await placemarkFromCoordinates(
+        pos.latitude,
+        pos.longitude,
+      );
+
+      if (placemarks.isNotEmpty) {
+        final place   = placemarks.first;
+        final city    = place.locality ?? place.subAdministrativeArea ?? '';
+        final country = place.country ?? '';
+        cityName.value = city.isNotEmpty ? '$city, $country' : country;
+        addRecentLocation(
+          city.isNotEmpty ? city : country,
+          '${place.administrativeArea ?? ''}, $country',
+        );
+      } else {
+        cityName.value = 'Unknown Location';
+      }
+    } catch (e) {
+      cityName.value = 'Unknown Location';
+      debugPrint('Location error: $e');
+    }
+  }
+
+  void changeLocationManually(String city) {
+    cityName.value = city;
+  }
+  // ─────────────────────────────────────────────────────────────
+
   @override
   void onInit() {
     super.onInit();
@@ -73,6 +150,7 @@ class HomeController extends GetxController {
     currentPage.value = 1;
 
     startLiveUpdates();
+    detectLocation(); // ✅ Auto-detect city on launch
   }
 
   void startLiveUpdates() {

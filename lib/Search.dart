@@ -1,188 +1,226 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:tap/providers/social_provider.dart';
+import '../../Model/social_category_model.dart';
+import '../../Model/saocial_model.dart';
+import 'app/modules/social/controllers/social_controller.dart';
+import 'app/routes/app_pages.dart';
 
-class SearchScreen extends StatelessWidget {
-  const SearchScreen({super.key});
+class SearchScreen extends StatefulWidget {
+  final String token;
+
+  const SearchScreen({super.key, required this.token});
+
+  @override
+  State<SearchScreen> createState() => _SearchScreenState();
+}
+
+class _SearchScreenState extends State<SearchScreen> {
+  final _provider = SocialProvider();
+  final SocialController socialController = Get.find();
+
+  final TextEditingController _searchController = TextEditingController();
+
+  List<SocialCategory> _categories = [];
+  List<dynamic> _socials = [];
+
+  bool _loading = false;
+  String _selectedCategoryId = 'all';
+
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchCategories();
+    _searchSocials();
+
+    _searchController.addListener(_onSearchChanged);
+  }
+
+  void _onSearchChanged() {
+    if (_debounce?.isActive ?? false) _debounce!.cancel();
+
+    _debounce = Timer(const Duration(milliseconds: 500), () {
+      _searchSocials();
+    });
+  }
+
+  Future<void> _fetchCategories() async {
+    try {
+      final cats = await _provider.getSocialCategories(widget.token);
+      setState(() => _categories = cats);
+    } catch (_) {}
+  }
+
+  Future<void> _searchSocials() async {
+    setState(() => _loading = true);
+
+    try {
+      final response = await _provider.searchSocials(
+        token: widget.token,
+        query: _searchController.text,
+        categoryId: _selectedCategoryId == 'all'
+            ? ''
+            : _selectedCategoryId,
+      );
+
+      if (response.success && response.data != null) {
+        setState(() {
+          _socials = response.data;
+        });
+      }
+    } catch (e) {
+      print("SEARCH ERROR: $e");
+    } finally {
+      setState(() => _loading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _debounce?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
+        title: const Text("Search"),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: Colors.black, size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
-        titleSpacing: 0,
-        title: Padding(
-          padding: const EdgeInsets.only(right: 16.0),
-          child: Container(
-            height: 50,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.grey.shade300),
-            ),
-            child: const TextField(
-              decoration: InputDecoration(
-                hintText: 'Search cafes, bars, lounges, artists...',
-                hintStyle: TextStyle(color: Colors.black54, fontSize: 14),
-                border: InputBorder.none,
-                contentPadding:
-                EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              ),
-            ),
-          ),
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Get.back(),
         ),
       ),
       body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 10),
-
-          /// Category Tabs
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                _buildCategoryItem("All", isSelected: true),
-                _buildCategoryItem("Cafes"),
-                _buildCategoryItem("Bars"),
-                _buildCategoryItem("Lounges"),
-                _buildCategoryItem("Artists"),
-                _buildCategoryItem("Events"),
-              ],
-            ),
-          ),
-
-          const Divider(thickness: 1, height: 20),
-
-          const Padding(
-            padding: EdgeInsets.all(16.0),
-            child: Text(
-              "Trending in Indore",
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: Colors.black,
-              ),
-            ),
-          ),
-
-          /// Grid of Items
-          Expanded(
-            child: GridView.count(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              crossAxisCount: 2,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: 2.1,
-              children: [
-                _buildTrendingCard(
-                  "Josh's Dive Bar",
-                  "Enjoy Drink",
-                  "assets/image/JoshsDiveBar.jpg",   // ← real image
-                ),
-                _buildTrendingCard(
-                  "Karan Aujala",
-                  "Enjoy Concert",
-                  "assets/image/Karan Aujala.jpg",       // ← real image
-                ),
-                _buildTrendingCard(
-                  "Music Jamming Sundown Live",
-                  "Event • Music",
-                  "assets/image/Music Jamming.jpg",      // ← real image
-                ),
-                _buildTrendingCard(
-                  "Chase Sapphire Lounge",
-                  "Enjoy Services",
-                  "assets/image/Chase Sapphire.jpg",     // ← real image
-                ),
-                _buildTrendingCard(
-                  "Namo Sandwitch",
-                  "Restaurant • 6 Km",
-                  "assets/image/Namo Sandwitch.jpg",     // ← real image
-                ),
-              ],
-            ),
-          ),
+          _searchBar(),
+          _categoriesView(),
+          Expanded(child: _list()),
         ],
       ),
     );
   }
 
-  Widget _buildCategoryItem(String title, {bool isSelected = false}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        border: isSelected
-            ? const Border(
-            bottom: BorderSide(color: Color(0xFF004D40), width: 3))
-            : null,
-      ),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 16,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.w400,
-          color: Colors.black,
+  // 🔍 SEARCH BAR
+  Widget _searchBar() {
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: TextField(
+        controller: _searchController,
+        decoration: InputDecoration(
+          hintText: "Search cafes, bars...",
+          prefixIcon: const Icon(Icons.search),
+          filled: true,
+          fillColor: const Color(0xFFF1F1F1),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide.none,
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildTrendingCard(String title, String subtitle, String imagePath) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFF5F7F8),
-        borderRadius: BorderRadius.circular(12),
-      ),
+  // 🏷 CATEGORY
+  Widget _categoriesView() {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
       child: Row(
         children: [
-          ClipRRect(
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(12),
-              bottomLeft: Radius.circular(12),
-            ),
-            child: Image.asset(           // ← Image.asset instead of Image.network
-              imagePath,
-              width: 70,
-              height: double.infinity,
-              fit: BoxFit.cover,          // ← covers the area nicely
-              errorBuilder: (context, error, stackTrace) =>
-                  Container(
-                    width: 70,
-                    color: Colors.grey.shade300,
-                    child: const Icon(Icons.image, color: Colors.grey),
-                  ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold, fontSize: 13),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  subtitle,
-                  style:
-                  const TextStyle(color: Colors.grey, fontSize: 11),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
+          _chip('all', 'All'),
+          ..._categories.map((c) => _chip(c.id, c.name)),
         ],
+      ),
+    );
+  }
+
+  Widget _chip(String id, String name) {
+    final isSelected = _selectedCategoryId == id;
+
+    return GestureDetector(
+      onTap: () {
+        setState(() => _selectedCategoryId = id);
+        _searchSocials(); // 🔥 API CALL
+      },
+      child: Container(
+        margin: const EdgeInsets.all(8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected ? Colors.black : Colors.grey.shade200,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          name,
+          style: TextStyle(
+            color: isSelected ? Colors.white : Colors.black,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // 📋 LIST
+  Widget _list() {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_socials.isEmpty) {
+      return const Center(child: Text("No results found"));
+    }
+
+    return ListView.builder(
+      itemCount: _socials.length,
+      itemBuilder: (_, i) => _card(_socials[i]),
+    );
+  }
+
+  // 🧾 CARD
+  Widget _card(Map<String, dynamic> social) {
+    final name = social['name'] ?? '';
+    final desc = social['description'] ?? '';
+    final id = social['id'].toString();
+
+    return GestureDetector(
+      onTap: () {
+        socialController.fetchSocialById(id);
+        socialController.fetchActiveUsers(id);
+
+        Get.toNamed(
+          Routes.social,
+          arguments: SocialModel.fromJson(social),
+        );
+      },
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF5F7F8),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.storefront, size: 40),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name,
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  Text(desc,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.grey)),
+                ],
+              ),
+            )
+          ],
+        ),
       ),
     );
   }

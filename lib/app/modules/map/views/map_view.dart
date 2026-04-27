@@ -5,6 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../core/constant/styles.dart';
 import '../../../routes/app_pages.dart';
+import '../../home/controllers/home_controller.dart';
 import '../../profile/controllers/profile_controller.dart';
 import '../controllers/map_controller.dart';
 
@@ -84,6 +85,7 @@ class MapView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final homeController = Get.find<HomeController>();
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -94,39 +96,45 @@ class MapView extends StatelessWidget {
         titleSpacing: 16.w,
         title: Row(
           children: [
-            Icon(Icons.location_on,
-                color: const Color(0XFFABAAB3), size: 28.sp),
+            Icon(Icons.location_on, color: Color(0XFFABAAB3), size: 28.sp),
             SizedBox(width: 6.w),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  "Indore India",
-                  style: PopMedium.copyWith(
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black,
+            Obx(() {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    homeController.cityName.value, // ✅ dynamic
+                    style: PopMedium.copyWith(
+                      fontSize: 16.sp,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black,
+                    ),
                   ),
-                ),
-                GestureDetector(
-                  onTap: () {},
-                  child: Row(
-                    children: [
-                      Text(
-                        "Change ",
-                        style: PopMdm.copyWith(
-                          fontSize: 12.sp,
+                  GestureDetector(
+                    onTap: () {
+                      print("Change Location");
+                    },
+                    child: Row(
+                      children: [
+                        Text(
+                          "Change ",
+                          style: PopMdm.copyWith(
+                            fontSize: 12.sp,
+                            color: Colors.grey,
+                          ),
+                        ),
+                        Icon(
+                          Icons.keyboard_arrow_down,
+                          size: 16.sp,
                           color: Colors.grey,
                         ),
-                      ),
-                      Icon(Icons.keyboard_arrow_down,
-                          size: 16.sp, color: Colors.grey),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              );
+            }),
           ],
         ),
         actions: [

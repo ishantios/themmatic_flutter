@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/constant/styles.dart';
+import '../../../../providers/auth_provider.dart';
 import '../../../../providers/auth_service.dart';
 import '../../../../providers/user_controller.dart';
 import '../../../../widget/smash.dart';
@@ -192,11 +193,14 @@ class DiscoverView extends GetView<DiscoverController> {
     }
   }
 
-  /// 🧾 POPUP DIALOG
+  // Replace your existing showCheckoutDialog with this
+
   void showCheckoutDialog(BuildContext context) {
     showDialog(
       context: context,
       builder: (context) {
+        final RxBool isLoading = false.obs;
+
         return Dialog(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16.r),
@@ -209,7 +213,7 @@ class DiscoverView extends GetView<DiscoverController> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  "Are you sure ? you want to check-out",
+                  "Are you sure you want to logout?",
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 18.sp,
@@ -222,7 +226,7 @@ class DiscoverView extends GetView<DiscoverController> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     /// YES BUTTON
-                    SizedBox(
+                    Obx(() => SizedBox(
                       width: 100.w,
                       height: 45.h,
                       child: ElevatedButton(
@@ -234,14 +238,37 @@ class DiscoverView extends GetView<DiscoverController> {
                             borderRadius: BorderRadius.circular(15.r),
                           ),
                         ),
-                        onPressed: () {
+                        onPressed: isLoading.value
+                            ? null
+                            : () async {
+                          isLoading.value = true;
+
+                          // ── Call logout API ──────────────────
+                          try {
+                            final token = AuthService.to.token.value;
+                            await AuthProvider().logout(token);
+                          } catch (_) {
+                            // Proceed with local logout even if API fails
+                          }
+
+                          // ── Clear local state ────────────────
                           UserController.to.clearUser();
-                          AuthService.to.setToken('');
-                          // ✅ Force delete so fresh data loads on next login
+                          await AuthService.to.logout(); // clears token from prefs
                           Get.delete<ProfileController>(force: true);
+
+                          // ── Navigate ─────────────────────────
                           Get.offAllNamed(Routes.onboarding);
                         },
-                        child: Text(
+                        child: isLoading.value
+                            ? SizedBox(
+                          width: 20.w,
+                          height: 20.w,
+                          child: const CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                            : Text(
                           "Yes",
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
@@ -249,7 +276,8 @@ class DiscoverView extends GetView<DiscoverController> {
                           ),
                         ),
                       ),
-                    ),
+                    )),
+
                     SizedBox(width: 20.w),
 
                     /// NO BUTTON

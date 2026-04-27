@@ -181,6 +181,21 @@ class AuthProvider {
 
     return _handleResponse(httpResponse);
   }
+
+  /// POST /api/v1/auth/logout
+  Future<ApiResponse> logout(String token) async {
+    final uri = Uri.parse('$_baseUrl/api/v1/auth/logout');
+    final httpResponse = await http.post(
+      uri,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+    ).timeout(const Duration(seconds: 30));
+    return _handleResponse(httpResponse);
+  }
+
+
   // ── Internal ───────────────────────────────────────────────────────
   ApiResponse _handleResponse(http.Response response) {
     final int statusCode = response.statusCode;

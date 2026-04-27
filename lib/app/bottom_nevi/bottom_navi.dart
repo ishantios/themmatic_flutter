@@ -15,7 +15,6 @@ import '../modules/map/controllers/map_controller.dart';
 
 class BottomNavView extends StatelessWidget {
   BottomNavView({super.key}) {
-    // Register all tab controllers up front
     Get.put(HomeController());
     Get.put(ChatController());
     Get.put(SocialController());
@@ -23,7 +22,6 @@ class BottomNavView extends StatelessWidget {
     Get.put(MapController());
   }
 
-  // Use builders (lazy) so views aren't created until actually shown
   final List<Widget Function()> pageBuilders = [
         () => SocialView(),
         () => const ChatView(),
@@ -38,14 +36,16 @@ class BottomNavView extends StatelessWidget {
 
     return Scaffold(
       extendBody: true,
-      body: Stack(
-        children: [
-          Obx(() => pageBuilders[controller.currentIndex.value]()),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: CustomBottomNav(),
+      body: Obx(
+            () => Padding(
+          padding: EdgeInsets.only(
+            bottom: kBottomNavigationBarHeight + MediaQuery.of(context).padding.bottom,
           ),
-        ],
+          child: pageBuilders[controller.currentIndex.value](),
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: CustomBottomNav(),
       ),
     );
   }

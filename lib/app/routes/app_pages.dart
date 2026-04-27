@@ -1,4 +1,5 @@
 import 'package:get/get.dart';
+import '../bottom_nevi/bottom_navi.dart' show BottomNavView;
 import '../modules/Allow/bindings/allow_binding.dart';
 import '../modules/Allow/views/allow_view.dart';
 import '../modules/Checkin/bindings/checkin_binding.dart';
@@ -32,6 +33,7 @@ import '../modules/map/views/map_view.dart';
 import '../modules/profile/bindings/profile_binding.dart';
 import '../modules/profile/views/profile_view.dart';
 import '../modules/social/bindings/social_binding.dart';
+import '../modules/social/views/social_detail_view.dart';
 import '../modules/social/views/social_view.dart';
 import '../modules/splash/bindings/splash_binding.dart';
 import '../modules/splash/views/splash_view.dart';
@@ -111,7 +113,7 @@ class AppPages {
     ),
     GetPage(
       name: Routes.social,
-      page: () => SocialView(),
+      page: () => SocialDetailView(),
       binding: SocialBinding(),
     ),
     GetPage(
@@ -193,6 +195,10 @@ class AppPages {
       name: Routes.otherProfile,
       page: () => const OtherProfileView(),
       binding: OtherProfileBinding(),
+    ),
+    GetPage(
+      name: Routes.BottomNavView,
+      page: () => BottomNavView(),
     ),
   ];
 }
