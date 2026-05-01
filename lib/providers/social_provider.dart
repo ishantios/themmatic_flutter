@@ -120,6 +120,16 @@ class SocialProvider {
     return _handleResponse(response);
   }
 
+  /// GET /api/v1/socials/checkin/active
+  /// Returns current user's active check-in or null
+  Future<SocialApiResponse> getActiveCheckIn(String token) async {
+    final uri = Uri.parse('$_baseUrl/api/v1/socials/checkin/active');
+    final response = await http
+        .get(uri, headers: _authHeaders(token))
+        .timeout(const Duration(seconds: 30));
+    return _handleResponse(response);
+  }
+
   /// GET /api/v1/socials/:socialId/active-users
   Future<SocialApiResponse> getActiveUsers(
       String token, String socialId) async {

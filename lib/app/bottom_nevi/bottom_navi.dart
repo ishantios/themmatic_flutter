@@ -15,11 +15,11 @@ import '../modules/map/controllers/map_controller.dart';
 
 class BottomNavView extends StatelessWidget {
   BottomNavView({super.key}) {
-    Get.put(HomeController());
-    Get.put(ChatController());
-    Get.put(SocialController());
-    Get.put(VibesController());
-    Get.put(MapController());
+    Get.put(HomeController(), permanent: true);
+    Get.put(ChatController(), permanent: true);
+    Get.put(SocialController(), permanent: true);
+    Get.put(VibesController(), permanent: true);
+    Get.put(MapController(), permanent: true);
   }
 
   final List<Widget Function()> pageBuilders = [

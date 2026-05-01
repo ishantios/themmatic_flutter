@@ -3,14 +3,14 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../Model/checked_in_user_model.dart';
 import '../../../../Model/saocial_model.dart';
 import '../../../../Model/social_photos_model.dart';
 import '../../../../providers/auth_service.dart';
 import '../../../../providers/social_provider.dart';
 
-
-class SocialController extends GetxController {
+class SocialController extends GetxController with WidgetsBindingObserver {
   final SocialProvider _provider = SocialProvider();
 
   // ── Observable State ──────────────────────────────────────────────
@@ -35,6 +35,16 @@ class SocialController extends GetxController {
   // Current tab (0 = All, 1 = Nearby)
   final RxInt currentTab = 0.obs;
 
+  // Cover photo URLs map: socialId -> coverUrl
+  final RxMap<String, String> socialCoverUrls = <String, String>{}.obs;
+
+  // Photos
+  final Rx<SocialPhotosModel?> socialPhotos = Rx<SocialPhotosModel?>(null);
+  final RxBool isPhotosLoading = false.obs;
+
+  // SharedPreferences key
+  static const String _kCheckInSocialId = 'active_checkin_social_id';
+
   // ── Computed ──────────────────────────────────────────────────────
   List<SocialModel> get filteredSocials {
     final list = currentTab.value == 0 ? socials : nearbySocials;
@@ -42,7 +52,9 @@ class SocialController extends GetxController {
     return list
         .where((s) =>
     s.name.toLowerCase().contains(searchQuery.value.toLowerCase()) ||
-        s.description.toLowerCase().contains(searchQuery.value.toLowerCase()))
+        s.description
+            .toLowerCase()
+            .contains(searchQuery.value.toLowerCase()))
         .toList();
   }
 
@@ -52,6 +64,8 @@ class SocialController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    WidgetsBinding.instance.addObserver(this); // for app resume detection
+    restoreActiveCheckIn(); // restore check-in state on start
     fetchAllSocials();
     fetchNearbySocials();
     searchController.addListener(() {
@@ -61,15 +75,66 @@ class SocialController extends GetxController {
 
   @override
   void onClose() {
+    WidgetsBinding.instance.removeObserver(this);
     searchController.dispose();
     super.onClose();
   }
 
-  // Add this observable near the top of the class:
-  final Rx<SocialPhotosModel?> socialPhotos = Rx<SocialPhotosModel?>(null);
-  final RxBool isPhotosLoading = false.obs;
+  /// Re-sync when app comes back to foreground
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      restoreActiveCheckIn();
+    }
+  }
 
-  // Add this method:
+  // ── Persist Check-In Locally ──────────────────────────────────────
+
+  Future<void> _saveCheckInLocally(String socialId) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kCheckInSocialId, socialId);
+  }
+
+  Future<void> _clearCheckInLocally() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_kCheckInSocialId);
+  }
+
+  /// On app start / resume:
+  /// 1. Try server endpoint (if available)
+  /// 2. Fallback to SharedPreferences
+  Future<void> restoreActiveCheckIn() async {
+    try {
+      final res = await _provider.getActiveCheckIn(_token);
+      if (res.success && res.data is Map && res.data != null) {
+        final checkIn =
+        CheckInModel.fromJson(res.data as Map<String, dynamic>);
+        if (checkIn.isActive) {
+          activeCheckIn.value = checkIn;
+          activeCheckInSocialId.value = checkIn.socialId;
+          await _saveCheckInLocally(checkIn.socialId);
+          debugPrint('Check-in restored from server: ${checkIn.socialId}');
+          return;
+        }
+      }
+      // Server says not active — clear everything
+      activeCheckIn.value = null;
+      activeCheckInSocialId.value = '';
+      await _clearCheckInLocally();
+    } catch (e) {
+      // Server endpoint not available yet — use local fallback
+      debugPrint('Server restore failed, using local fallback: $e');
+      final prefs = await SharedPreferences.getInstance();
+      final savedId = prefs.getString(_kCheckInSocialId) ?? '';
+      if (savedId.isNotEmpty) {
+        activeCheckInSocialId.value = savedId;
+        debugPrint('Check-in restored from local: $savedId');
+      }
+    }
+  }
+
+  // ── Photos ────────────────────────────────────────────────────────
+
   Future<void> fetchSocialPhotos(String socialId) async {
     isPhotosLoading.value = true;
     socialPhotos.value = null;
@@ -85,6 +150,27 @@ class SocialController extends GetxController {
       isPhotosLoading.value = false;
     }
   }
+
+  // ── Cover Photos for List ─────────────────────────────────────────
+
+  Future<void> fetchAllCoverPhotos(List<SocialModel> list) async {
+    for (final social in list) {
+      if (socialCoverUrls.containsKey(social.id)) continue;
+      try {
+        final res = await _provider.getSocialPhotos(_token, social.id);
+        if (res.success && res.data is Map) {
+          final photos =
+          SocialPhotosModel.fromJson(res.data as Map<String, dynamic>);
+          final url = photos.cover?.photoUrl ?? '';
+          socialCoverUrls[social.id] = url; // empty string = no cover (cached)
+        }
+      } catch (e) {
+        debugPrint('Cover fetch error for ${social.id}: $e');
+        socialCoverUrls[social.id] = '';
+      }
+    }
+  }
+
   // ── API Calls ─────────────────────────────────────────────────────
 
   Future<void> fetchAllSocials() async {
@@ -95,6 +181,7 @@ class SocialController extends GetxController {
         socials.value = (res.data as List)
             .map((e) => SocialModel.fromJson(e as Map<String, dynamic>))
             .toList();
+        fetchAllCoverPhotos(socials);
       } else {
         _showError('Failed to load socials');
       }
@@ -123,6 +210,7 @@ class SocialController extends GetxController {
         nearbySocials.value = (res.data as List)
             .map((e) => SocialModel.fromJson(e as Map<String, dynamic>))
             .toList();
+        fetchAllCoverPhotos(nearbySocials);
       }
     } catch (e) {
       debugPrint('Nearby socials error: $e');
@@ -157,12 +245,12 @@ class SocialController extends GetxController {
   // ── Check-In / Check-Out ──────────────────────────────────────────
 
   Future<void> handleCheckIn(String socialId) async {
-    // If already checked in to this venue, do checkout instead
+    // Already checked in to this venue → checkout
     if (activeCheckInSocialId.value == socialId) {
       await doCheckOut(socialId);
       return;
     }
-    // If checked in to a different venue, checkout first
+    // Checked in to a different venue → checkout first, then check in
     if (activeCheckInSocialId.value.isNotEmpty) {
       await doCheckOut(activeCheckInSocialId.value);
     }
@@ -177,17 +265,25 @@ class SocialController extends GetxController {
         activeCheckIn.value =
             CheckInModel.fromJson(res.data as Map<String, dynamic>);
         activeCheckInSocialId.value = socialId;
+        await _saveCheckInLocally(socialId);
         Get.snackbar(
           'Checked In! 🎉',
           'You\'re now checked into this venue',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Get.theme.colorScheme.primary,
-          colorText: Get.theme.colorScheme.onPrimary,
+          snackPosition: SnackPosition.TOP,
+          backgroundColor:  Color(0xFFE07A5F),
+          colorText: Color(0xffffffff),
           duration: const Duration(seconds: 2),
         );
         fetchActiveUsers(socialId);
       } else {
-        _showError(res.message.isNotEmpty ? res.message : 'Check-in failed');
+        final msg = res.message.toLowerCase();
+        if (msg.contains('already checked') || msg.contains('check out first')) {
+          // Server says already checked in — sync state from server/local
+          await restoreActiveCheckIn();
+          _showError('Already checked in somewhere. Check out first.');
+        } else {
+          _showError(res.message.isNotEmpty ? res.message : 'Check-in failed');
+        }
       }
     } catch (e) {
       _showError('Check-in error: $e');
@@ -203,10 +299,13 @@ class SocialController extends GetxController {
       if (res.success) {
         activeCheckIn.value = null;
         activeCheckInSocialId.value = '';
+        await _clearCheckInLocally(); // ← clear locally
         Get.snackbar(
           'Checked Out',
           'See you next time!',
-          snackPosition: SnackPosition.BOTTOM,
+          snackPosition: SnackPosition.TOP,
+          backgroundColor:  Color(0xFFE07A5F),
+          colorText: Color(0xffffffff),
           duration: const Duration(seconds: 2),
         );
       } else {
@@ -257,34 +356,27 @@ class SocialController extends GetxController {
         snackPosition: SnackPosition.BOTTOM,
         duration: const Duration(seconds: 3));
   }
+
   // ── Checked-In Users State ────────────────────────────────────────
   final RxList<CheckedInUser> checkedInUsers = <CheckedInUser>[].obs;
   final RxBool isCheckedInUsersLoading = false.obs;
   final RxBool isLoadingMoreUsers = false.obs;
 
-  // Pagination state
   int _checkedInPage = 1;
   bool _hasNextPage = false;
   String _currentSocialIdForUsers = '';
 
-  /// Fetch first page (resets list). Call when detail screen opens.
   Future<void> fetchCheckedInUsers(String socialId) async {
     _checkedInPage = 1;
     _currentSocialIdForUsers = socialId;
     checkedInUsers.clear();
     isCheckedInUsersLoading.value = true;
-
     try {
       final res = await _provider.getCheckedInUsers(_token, socialId, page: 1);
       if (res.success && res.data is List) {
         checkedInUsers.value = (res.data as List)
             .map((e) => CheckedInUser.fromJson(e as Map<String, dynamic>))
             .toList();
-
-        // Parse pagination from full body
-        // NOTE: pagination is at root level, not inside data —
-        // so we need to handle it in the provider response.
-        // Use the extended version below (see social_provider_checkedin_addition.dart)
       }
     } catch (e) {
       debugPrint('Checked-in users error: $e');
@@ -293,12 +385,10 @@ class SocialController extends GetxController {
     }
   }
 
-  /// Load next page (append). Call on scroll-to-end.
   Future<void> fetchMoreCheckedInUsers() async {
     if (!_hasNextPage || isLoadingMoreUsers.value) return;
     isLoadingMoreUsers.value = true;
     _checkedInPage++;
-
     try {
       final res = await _provider.getCheckedInUsers(
         _token,
@@ -313,7 +403,7 @@ class SocialController extends GetxController {
       }
     } catch (e) {
       debugPrint('Load more users error: $e');
-      _checkedInPage--; // revert on failure
+      _checkedInPage--;
     } finally {
       isLoadingMoreUsers.value = false;
     }

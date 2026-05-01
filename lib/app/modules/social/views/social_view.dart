@@ -1,5 +1,3 @@
-// lib/app/modules/social/views/social_view.dart
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -254,92 +252,72 @@ class _SocialCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(20.r),
         ),
         padding: EdgeInsets.all(14.w),
-        child: Column(
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                // Venue icon placeholder
-                Container(
-                  width: 52.w,
-                  height: 52.w,
-                  decoration: BoxDecoration(
-                    color: Colors.black12,
-                    borderRadius: BorderRadius.circular(12.r),
+
+            // ── LEFT: Info Column ──────────────────────────────────
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+
+                  // Venue Name
+                  Text(
+                    social.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14.sp,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black,
+                    ),
                   ),
-                  child: Icon(Icons.storefront, size: 28.sp, color: Colors.black54),
-                ),
-                SizedBox(width: 12.w),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  SizedBox(height: 4.h),
+
+                  // Description
+                  Text(
+                    social.description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12.sp, color: Colors.black54),
+                  ),
+                  SizedBox(height: 6.h),
+
+                  // Timings + Distance
+                  Row(
                     children: [
+                      Icon(Icons.access_time, size: 12.sp, color: Colors.black45),
+                      SizedBox(width: 4.w),
                       Text(
-                        social.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14.sp,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black,
+                        social.timings,
+                        style: TextStyle(fontSize: 10.sp, color: Colors.black45),
+                      ),
+                      if (social.distanceKm != null) ...[
+                        SizedBox(width: 8.w),
+                        Icon(Icons.near_me, size: 12.sp, color: Colors.black45),
+                        SizedBox(width: 2.w),
+                        Text(
+                          social.formattedDistance,
+                          style: TextStyle(fontSize: 11.sp, color: Colors.black45),
                         ),
-                      ),
-                      SizedBox(height: 2.h),
-                      Text(
-                        social.description,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 12.sp, color: Colors.black54),
-                      ),
-                      SizedBox(height: 4.h),
-                      Row(
-                        children: [
-                          Icon(Icons.access_time,
-                              size: 12.sp, color: Colors.black45),
-                          SizedBox(width: 4.w),
-                          Text(
-                            social.timings,
-                            style: TextStyle(
-                                fontSize: 11.sp, color: Colors.black45),
-                          ),
-                          if (social.distanceKm != null) ...[
-                            SizedBox(width: 8.w),
-                            Icon(Icons.near_me,
-                                size: 12.sp, color: Colors.black45),
-                            SizedBox(width: 2.w),
-                            Text(
-                              social.formattedDistance,
-                              style: TextStyle(
-                                  fontSize: 11.sp, color: Colors.black45),
-                            ),
-                          ],
-                        ],
-                      ),
+                      ],
                     ],
                   ),
-                ),
-              ],
-            ),
+                  SizedBox(height: 8.h),
 
-            if (social.vibe.isNotEmpty) ...[
-              SizedBox(height: 10.h),
-              Wrap(
-                spacing: 6.w,
-                children: social.vibe
-                    .map((v) => _VibeChip(label: v))
-                    .toList(),
-              ),
-            ],
+                  // Vibe chips
+                  if (social.vibe.isNotEmpty)
+                    Wrap(
+                      spacing: 6.w,
+                      runSpacing: 4.h,
+                      children: social.vibe.map((v) => _VibeChip(label: v)).toList(),
+                    ),
 
-            SizedBox(height: 10.h),
+                  SizedBox(height: 8.h),
 
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                // Amenities summary
-                Expanded(
-                  child: Text(
+                  // Amenities
+                  Text(
                     social.amenities.isEmpty
                         ? 'No amenities listed'
                         : social.amenities.join(' · '),
@@ -347,35 +325,65 @@ class _SocialCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 11.sp, color: Colors.black45),
                   ),
-                ),
-                SizedBox(width: 8.w),
-                // Check-In / Check-Out button
+                ],
+              ),
+            ),
+
+            SizedBox(width: 12.w),
+
+            // ── RIGHT: Image + Check-In Button ────────────────────
+            Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+
+                // Cover Image
+                Obx(() {
+                  final url = controller.socialCoverUrls[social.id] ?? '';
+                  return ClipRRect(
+                    borderRadius: BorderRadius.circular(14.r),
+                    child: url.isNotEmpty
+                        ? Image.network(
+                      url,
+                      width: 80.w,
+                      height: 80.w,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => _iconFallback(),
+                    )
+                        : _iconFallback(),
+                  );
+                }),
+
+                SizedBox(height: 10.h),
+
+                // Check-In / Check-Out Button
                 Obx(() {
                   final isCheckedIn = controller.isCheckedInTo(social.id);
                   final isLoading = controller.isCheckingIn.value;
                   return GestureDetector(
-                    onTap: isLoading
-                        ? null
-                        : () => controller.handleCheckIn(social.id),
+                    onTap: isLoading ? null : () => controller.handleCheckIn(social.id),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
-                      padding: EdgeInsets.symmetric(
-                          horizontal: 14.w, vertical: 6.h),
+                      width: 80.w,
+                      padding: EdgeInsets.symmetric(vertical: 7.h),
                       decoration: BoxDecoration(
                         color: isCheckedIn ? Colors.green : Colors.black,
-                        borderRadius: BorderRadius.circular(8.r),
+                        borderRadius: BorderRadius.circular(10.r),
                       ),
                       child: isLoading
-                          ? SizedBox(
-                        width: 14.w,
-                        height: 14.w,
-                        child: const CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
+                          ? Center(
+                        child: SizedBox(
+                          width: 14.w,
+                          height: 14.w,
+                          child: const CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                         ),
                       )
                           : Text(
                         isCheckedIn ? 'Check-Out' : 'Check-In',
+                        textAlign: TextAlign.center,
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 11.sp,
@@ -390,6 +398,18 @@ class _SocialCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _iconFallback() {
+    return Container(
+      width: 80.w,
+      height: 80.w,
+      decoration: BoxDecoration(
+        color: Colors.black12,
+        borderRadius: BorderRadius.circular(14.r),
+      ),
+      child: Icon(Icons.storefront, size: 32.sp, color: Colors.black54),
     );
   }
 }

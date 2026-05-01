@@ -5,6 +5,7 @@ import 'package:flutter_slidable/flutter_slidable.dart';
 import '../../../../core/constant/styles.dart';
 import '../../../routes/app_pages.dart';
 import '../../profile/controllers/profile_controller.dart';
+import '../../social/views/checked_in_users_sheet.dart';
 import '../controllers/chat_controller.dart';
 import '../views/chat_messsge.dart';
 
@@ -24,19 +25,24 @@ class ChatView extends GetView<ChatController> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Container(
-                    width: 48.w,
-                    height: 48.h,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.15),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: Image.asset(
-                        'assets/image/Search.png',
-                        width: 22.w,
-                        height: 22.h,
-                        fit: BoxFit.contain,
+                  GestureDetector(
+                    onTap: () {
+                      CheckedInUsersSheet.show(context, socialId: 'f8f064e7-38e6-4d85-b7be-d39422110864');
+                    },
+                    child: Container(
+                      width: 48.w,
+                      height: 48.h,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.15),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: Image.asset(
+                          'assets/image/Search.png',
+                          width: 22.w,
+                          height: 22.h,
+                          fit: BoxFit.contain,
+                        ),
                       ),
                     ),
                   ),
