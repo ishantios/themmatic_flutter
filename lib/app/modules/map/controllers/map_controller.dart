@@ -1,208 +1,931 @@
-import 'dart:ui' as ui;
+import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
-import 'package:flutter/cupertino.dart';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
+
+import '../../../../providers/auth_service.dart';
+import '../../../../Model/saocial_model.dart';
+import '../../../routes/app_pages.dart';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MODELS
+// ─────────────────────────────────────────────────────────────────────────────
+
+class RadarPhoto {
+  final String url;
+  final bool isCover;
+
+  const RadarPhoto({required this.url, required this.isCover});
+
+  factory RadarPhoto.fromJson(Map<String, dynamic> json) {
+    return RadarPhoto(
+      url: (json['url'] as String?) ?? '',
+      isCover: (json['is_cover'] as int?) == 1,
+    );
+  }
+}
+
+class RadarSocialModel {
+  final String id;
+  final String name;
+  final String description;
+  final List<String> vibes;
+  final String? openTime;
+  final String? closeTime;
+  final List<String> amenities;
+  final double latitude;
+  final double longitude;
+  final double distanceKm;
+  final int activePeopleCount;
+  final List<RadarPhoto> photos;
+
+  const RadarSocialModel({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.vibes,
+    this.openTime,
+    this.closeTime,
+    required this.amenities,
+    required this.latitude,
+    required this.longitude,
+    required this.distanceKm,
+    required this.activePeopleCount,
+    required this.photos,
+  });
+
+  static List<String> _parseStringList(dynamic raw) {
+    if (raw == null) return [];
+
+    if (raw is List) {
+      return raw.map((e) => e.toString()).toList();
+    }
+
+    try {
+      final s = raw.toString().trim();
+
+      if (s.startsWith('[') && s.endsWith(']')) {
+        return s
+            .substring(1, s.length - 1)
+            .split(',')
+            .map((e) => e.trim().replaceAll('"', ''))
+            .where((e) => e.isNotEmpty)
+            .toList();
+      }
+    } catch (_) {}
+
+    return [];
+  }
+
+  factory RadarSocialModel.fromJson(Map<String, dynamic> json) {
+    final photoList = (json['photos'] as List<dynamic>? ?? [])
+        .map((e) => RadarPhoto.fromJson(e as Map<String, dynamic>))
+        .toList();
+
+    return RadarSocialModel(
+      id: (json['social_id'] as String?) ?? '',
+      name: (json['social_name'] as String?) ?? '',
+      description: (json['description'] as String?) ?? '',
+      vibes: _parseStringList(json['vibe']),
+      openTime: json['open_time'] as String?,
+      closeTime: json['close_time'] as String?,
+      amenities: _parseStringList(json['amenities']),
+      latitude: double.tryParse(json['latitude']?.toString() ?? '') ?? 0.0,
+      longitude: double.tryParse(json['longitude']?.toString() ?? '') ?? 0.0,
+      distanceKm: (json['distance_from_user'] as num?)?.toDouble() ?? 0.0,
+      activePeopleCount: (json['active_people_count'] as int?) ?? 0,
+      photos: photoList,
+    );
+  }
+
+  String get coverUrl {
+    final cover = photos.where((p) => p.isCover).firstOrNull;
+
+    if (cover != null && cover.url.isNotEmpty) {
+      return cover.url;
+    }
+
+    if (photos.isNotEmpty) {
+      return photos.first.url;
+    }
+
+    return '';
+  }
+
+  String get formattedDistance {
+    if (distanceKm < 1) {
+      return '${(distanceKm * 1000).round()} m';
+    }
+
+    return '${distanceKm.toStringAsFixed(2)} km';
+  }
+
+  String get timings {
+    String fmt(String? t) {
+      if (t == null || t.isEmpty) return '—';
+
+      try {
+        final parts = t.split(':');
+        int h = int.parse(parts[0]);
+        final m = parts[1];
+
+        final period = h >= 12 ? 'PM' : 'AM';
+
+        if (h == 0) h = 12;
+        if (h > 12) h -= 12;
+
+        return '$h:$m $period';
+      } catch (_) {
+        return t;
+      }
+    }
+
+    if (openTime == null && closeTime == null) {
+      return 'Hours not set';
+    }
+
+    return '${fmt(openTime)} – ${fmt(closeTime)}';
+  }
+}
+
+class RadarFriendModel {
+  final String id;
+  final String name;
+  final String username;
+  final String photoUrl;
+  final double latitude;
+  final double longitude;
+  final double distanceKm;
+
+  const RadarFriendModel({
+    required this.id,
+    required this.name,
+    required this.username,
+    required this.photoUrl,
+    required this.latitude,
+    required this.longitude,
+    required this.distanceKm,
+  });
+
+  factory RadarFriendModel.fromJson(Map<String, dynamic> json) {
+    return RadarFriendModel(
+      id: (json['user_id'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      username: (json['username'] as String?) ?? '',
+      photoUrl: (json['photo_url'] as String?) ?? '',
+      latitude: double.tryParse(json['latitude']?.toString() ?? '') ?? 0.0,
+      longitude: double.tryParse(json['longitude']?.toString() ?? '') ?? 0.0,
+      distanceKm: (json['distance_from_user'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
+
+  String get formattedDistance {
+    if (distanceKm < 1) {
+      return '${(distanceKm * 1000).round()} m';
+    }
+
+    return '${distanceKm.toStringAsFixed(2)} km';
+  }
+
+  String get displayName => name.isNotEmpty ? name : username;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PROVIDER
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _MapRadarProvider {
+  static const _base = 'https://api.tapclub.in';
+
+  Map<String, String> _headers(String token) {
+    return {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $token',
+    };
+  }
+
+  Future<List<RadarSocialModel>> getNearbySocials({
+    required String token,
+    required double lat,
+    required double lng,
+    double radius = 10,
+    int page = 1,
+    int limit = 20,
+  }) async {
+    final uri = Uri.parse('$_base/api/explore/radar').replace(
+      queryParameters: {
+        'lat': lat.toString(),
+        'lng': lng.toString(),
+        'radius': radius.toString(),
+        'type': 'social',
+        'page': page.toString(),
+        'limit': limit.toString(),
+      },
+    );
+
+    final res = await http
+        .get(uri, headers: _headers(token))
+        .timeout(const Duration(seconds: 15));
+
+    if (res.statusCode != 200) return [];
+
+    final raw =
+        (jsonDecode(res.body) as Map<String, dynamic>)['data']
+        as List<dynamic>? ??
+            [];
+
+    return raw.map((e) => RadarSocialModel.fromJson(e)).toList();
+  }
+
+  Future<List<RadarFriendModel>> getNearbyFriends({
+    required String token,
+    required double lat,
+    required double lng,
+    double radius = 10,
+    int page = 1,
+    int limit = 20,
+  }) async {
+    final uri = Uri.parse('$_base/api/explore/radar').replace(
+      queryParameters: {
+        'lat': lat.toString(),
+        'lng': lng.toString(),
+        'radius': radius.toString(),
+        'type': 'friends',
+        'page': page.toString(),
+        'limit': limit.toString(),
+      },
+    );
+
+    final res = await http
+        .get(uri, headers: _headers(token))
+        .timeout(const Duration(seconds: 15));
+
+    if (res.statusCode != 200) return [];
+
+    final raw =
+        (jsonDecode(res.body) as Map<String, dynamic>)['data']
+        as List<dynamic>? ??
+            [];
+
+    return raw.map((e) => RadarFriendModel.fromJson(e)).toList();
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER
+// ─────────────────────────────────────────────────────────────────────────────
 
 class MapController extends GetxController {
+  // ── OBSERVABLES ───────────────────────────────────────────────────────────
+
   var markers = <Marker>{}.obs;
-  GoogleMapController? mapController;
-  var currentPosition = LatLng(22.7196, 75.8577).obs;
+
+  var currentPosition = const LatLng(0, 0).obs;
+
   var selectedFilter = 'All'.obs;
 
-  final filters = ['All', 'By User', 'By Friend', 'By Venue'];
+  var mapStyle = ''.obs;
 
-  // ── Users ────────────────────────────────────────────────────────────────
-  final List<Map<String, dynamic>> mapUsers = [
-    {'id': 'user_1', 'image': 'assets/image/profile_login.jpg', 'lat': 22.7250, 'lng': 75.8600},
-    {'id': 'user_2', 'image': 'assets/image/angle.jpg',         'lat': 22.7180, 'lng': 75.8650},
-    {'id': 'user_3', 'image': 'assets/image/sabila.png',        'lat': 22.7150, 'lng': 75.8500},
-  ];
+  var isLoading = true.obs;
 
-  // ── Friends ──────────────────────────────────────────────────────────────
-  final List<Map<String, dynamic>> mapFriends = [
-    {'id': 'friend_1', 'image': 'assets/image/Arjun_Singh.png',  'lat': 22.7220, 'lng': 75.8480},
-    {'id': 'friend_2', 'image': 'assets/image/Neha_Gupta.png',   'lat': 22.7260, 'lng': 75.8530},
-    {'id': 'friend_3', 'image': 'assets/image/Priya_Verma.png',  'lat': 22.7190, 'lng': 75.8700},
-  ];
+  var isVenueLoading = false.obs;
 
-  // ── Venues ───────────────────────────────────────────────────────────────
-  final List<Map<String, dynamic>> mapVenues = [
-    {'id': 'venue_1', 'image': 'assets/image/event1.jpg',  'lat': 22.7100, 'lng': 75.8600},
-    {'id': 'venue_2', 'image': 'assets/image/event2.jpg',  'lat': 22.7300, 'lng': 75.8400},
-    {'id': 'venue_3', 'image': 'assets/image/event3.jpg',  'lat': 22.7050, 'lng': 75.8750},
-    {'id': 'venue_4', 'image': 'assets/image/venue_2.jpg', 'lat': 22.7350, 'lng': 75.8650},
-    {'id': 'venue_5', 'image': 'assets/image/venue_3.jpg', 'lat': 22.7080, 'lng': 75.8450},
-    {'id': 'venue_6', 'image': 'assets/image/venue_4.jpg', 'lat': 22.7400, 'lng': 75.8550},
-  ];
+  var isFriendLoading = false.obs;
+
+  var isFollowingUser = true.obs;
+
+  final nearbySocials = RxList<RadarSocialModel>([]);
+
+  final nearbyFriends = RxList<RadarFriendModel>([]);
+
+  // ── TAP STATE ─────────────────────────────────────────────────────────────
+  // selectedSocial: shown when user taps a venue marker once
+  final Rxn<RadarSocialModel> selectedSocial = Rxn<RadarSocialModel>();
+
+  // ── INTERNAL ──────────────────────────────────────────────────────────────
+
+  final _provider = _MapRadarProvider();
+
+  final Map<String, Marker> _venueMarkers = {};
+
+  final Map<String, Marker> _friendMarkers = {};
+
+  Marker? _currentLocationMarker;
+
+  final filters = ['All', 'By Friend', 'By Venue'];
+
+  GoogleMapController? mapController;
+
+  StreamSubscription<Position>? _positionStream;
+
+  bool isCameraMovingByGesture = false;
+
+  // Tap tracking per marker id
+  final Map<String, int> _tapCount = {};
+  Timer? _tapTimer;
+
+  // ── LIFECYCLE ─────────────────────────────────────────────────────────────
 
   @override
   void onInit() {
     super.onInit();
-    getCurrentLocation();
 
-    // ── Reactively reload markers whenever filter changes ─────────────────
-    ever(selectedFilter, (_) => _applyFilter());
+    _initAll();
+
+    ever(selectedFilter, (_) async {
+      _applyFilterInstant();
+      await _refreshForCurrentFilter();
+    });
+  }
+
+  @override
+  void onClose() {
+    _positionStream?.cancel();
+    _tapTimer?.cancel();
+    super.onClose();
+  }
+
+  Future<void> _initAll() async {
+    isLoading.value = true;
+
+    await Future.wait([_loadMapStyle(), _initLocation()]);
+
+    await Future.wait([
+      _fetchAndBuildVenueMarkers(),
+      _fetchAndBuildFriendMarkers(),
+    ]);
+
+    _applyFilterInstant();
+
+    isLoading.value = false;
+  }
+
+  // ── MAP STYLE ─────────────────────────────────────────────────────────────
+
+  Future<void> _loadMapStyle() async {
+    try {
+      mapStyle.value = await rootBundle.loadString('assets/map_style.json');
+    } catch (_) {}
+  }
+
+  // ── LOCATION ──────────────────────────────────────────────────────────────
+
+  Future<void> _initLocation() async {
+    await getCurrentLocation();
+    await _buildCurrentLocationMarker();
   }
 
   Future<void> getCurrentLocation() async {
-    LocationPermission permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-    }
-    Position position = await Geolocator.getCurrentPosition(
-      desiredAccuracy: LocationAccuracy.bestForNavigation,
-    );
-    currentPosition.value = LatLng(position.latitude, position.longitude);
-    mapController?.animateCamera(
-      CameraUpdate.newCameraPosition(
-        CameraPosition(
-          target: currentPosition.value,
-          zoom: 16, // 👈 closer zoom for accuracy
+    try {
+      LocationPermission perm = await Geolocator.checkPermission();
+
+      if (perm == LocationPermission.denied) {
+        perm = await Geolocator.requestPermission();
+      }
+
+      if (perm == LocationPermission.deniedForever) return;
+
+      final pos = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.bestForNavigation,
+      );
+
+      currentPosition.value = LatLng(pos.latitude, pos.longitude);
+
+      if (_currentLocationMarker != null) {
+        _currentLocationMarker = _currentLocationMarker!.copyWith(
+          positionParam: currentPosition.value,
+        );
+      }
+
+      _applyFilterInstant();
+
+      mapController?.animateCamera(
+        CameraUpdate.newCameraPosition(
+          CameraPosition(target: currentPosition.value, zoom: 16, tilt: 45),
         ),
-      ),
-    );
-    await _applyFilter();
+      );
+
+      _startLiveLocation();
+    } catch (e) {
+      debugPrint('[MapController] GPS error: $e');
+    }
   }
 
-  // ── Apply filter — clears markers and loads correct set ──────────────────
-  Future<void> _applyFilter() async {
-    markers.clear();
+  void startFollowingUser() {
+    isFollowingUser.value = true;
 
-    await _addCurrentLocationMarker();
+    final pos = currentPosition.value;
 
+    mapController?.animateCamera(
+      CameraUpdate.newCameraPosition(
+        CameraPosition(target: pos, zoom: 16, tilt: 45),
+      ),
+    );
+  }
+
+  void stopFollowingUser() {
+    isFollowingUser.value = false;
+  }
+
+  void _startLiveLocation() {
+    _positionStream?.cancel();
+
+    _positionStream = Geolocator.getPositionStream(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.bestForNavigation,
+        distanceFilter: 3,
+      ),
+    ).listen((Position pos) async {
+      final newLatLng = LatLng(pos.latitude, pos.longitude);
+
+      currentPosition.value = newLatLng;
+
+      if (_currentLocationMarker != null) {
+        _currentLocationMarker = _currentLocationMarker!.copyWith(
+          positionParam: newLatLng,
+        );
+      }
+
+      _applyFilterInstant();
+
+      if (isFollowingUser.value && !isCameraMovingByGesture) {
+        mapController?.animateCamera(
+          CameraUpdate.newCameraPosition(
+            CameraPosition(
+              target: newLatLng,
+              zoom: 16,
+              tilt: 45,
+              bearing: pos.heading,
+            ),
+          ),
+        );
+      }
+    });
+  }
+
+  Future<void> _buildCurrentLocationMarker() async {
+    try {
+      final icon = await _resizeMarker('assets/image/pin.png', 100);
+
+      _currentLocationMarker = Marker(
+        markerId: const MarkerId('current_location'),
+        position: currentPosition.value,
+        icon: icon,
+        anchor: const Offset(0.5, 1.0),
+        zIndex: 999,
+      );
+    } catch (e) {
+      debugPrint('[MapController] current location marker error: $e');
+    }
+  }
+
+  // ── VENUE MARKER TAP ──────────────────────────────────────────────────────
+  /// Called from the Marker's onTap.
+  /// 1st tap → show active people card (selectedSocial).
+  /// 2nd tap within 600ms → navigate to social detail.
+  void onVenueMarkerTap(RadarSocialModel social) {
+    // Stop following user so camera stays on venue
+    isFollowingUser.value = false;
+    _tapTimer?.cancel();
+
+    final prev = _tapCount[social.id] ?? 0;
+    _tapCount[social.id] = prev + 1;
+
+    if (_tapCount[social.id]! >= 2) {
+      // Double tap → open detail
+      _tapCount[social.id] = 0;
+      selectedSocial.value = null;
+      final socialModel = SocialModel(
+        id:          social.id,
+        name:        social.name,
+        description: social.description,
+        vibe:        social.vibes,
+        openTime:    social.openTime,
+        closeTime:   social.closeTime,
+        amenities:   social.amenities,
+        latitude:    social.latitude,
+        longitude:   social.longitude,
+        categoryId:  '',
+        hubId:       '',
+        isTop:       0,
+        distanceKm:  social.distanceKm,
+      );
+      Get.toNamed(Routes.social, arguments: socialModel);
+    } else {
+      // Single tap → show active people card
+      selectedSocial.value = social;
+
+      // Animate camera to marker
+      mapController?.animateCamera(
+        CameraUpdate.newCameraPosition(
+          CameraPosition(
+            target: LatLng(social.latitude, social.longitude),
+            zoom: 16,
+          ),
+        ),
+      );
+
+      // Reset tap count after 600ms if no second tap
+      _tapTimer = Timer(const Duration(milliseconds: 600), () {
+        _tapCount[social.id] = 0;
+      });
+    }
+  }
+
+  /// Dismiss the active people card
+  void dismissSelectedSocial() {
+    selectedSocial.value = null;
+    _tapCount.clear();
+    _tapTimer?.cancel();
+  }
+
+  // ── FETCH VENUES ──────────────────────────────────────────────────────────
+
+  Future<void> _fetchAndBuildVenueMarkers({double radius = 10}) async {
+    try {
+      isVenueLoading.value = true;
+
+      _venueMarkers.clear();
+
+      final token = Get.find<AuthService>().token.value;
+
+      final pos = currentPosition.value;
+
+      final items = await _provider.getNearbySocials(
+        token: token,
+        lat: pos.latitude,
+        lng: pos.longitude,
+        radius: radius,
+      );
+
+      nearbySocials.value = items;
+
+      final entries = await Future.wait(
+        items.map((social) async {
+          final icon = social.coverUrl.isNotEmpty
+              ? await _createCircularMarkerFromUrl(
+            social.coverUrl,
+            label: social.name,
+          )
+              : await _createPlaceholderVenueMarker(label: social.name);
+
+          return MapEntry(
+            social.id,
+            Marker(
+              markerId: MarkerId(social.id),
+              position: LatLng(social.latitude, social.longitude),
+              icon: icon,
+              anchor: const Offset(0.5, 0.5),
+              // onTap wired here — no infoWindow needed
+              onTap: () => onVenueMarkerTap(social),
+            ),
+          );
+        }),
+      );
+
+      _venueMarkers.addEntries(entries);
+    } catch (e) {
+      debugPrint('[MapController] venue fetch error: $e');
+    } finally {
+      isVenueLoading.value = false;
+    }
+  }
+
+  // ── FETCH FRIENDS ─────────────────────────────────────────────────────────
+
+  Future<void> _fetchAndBuildFriendMarkers({double radius = 10}) async {
+    try {
+      isFriendLoading.value = true;
+
+      _friendMarkers.clear();
+
+      final token = Get.find<AuthService>().token.value;
+
+      final pos = currentPosition.value;
+
+      final items = await _provider.getNearbyFriends(
+        token: token,
+        lat: pos.latitude,
+        lng: pos.longitude,
+        radius: radius,
+      );
+
+      nearbyFriends.value = items;
+
+      final entries = await Future.wait(
+        items.map((friend) async {
+          final icon = friend.photoUrl.isNotEmpty
+              ? await _createCircularMarkerFromUrl(friend.photoUrl)
+              : await _createPlaceholderFriendMarker(
+              label: friend.displayName);
+
+          return MapEntry(
+            friend.id,
+            Marker(
+              markerId: MarkerId(friend.id),
+              position: LatLng(friend.latitude, friend.longitude),
+              icon: icon,
+              anchor: const Offset(0.5, 0.5),
+              infoWindow: InfoWindow(
+                title: friend.displayName,
+                snippet: friend.formattedDistance,
+              ),
+            ),
+          );
+        }),
+      );
+
+      _friendMarkers.addEntries(entries);
+    } catch (e) {
+      debugPrint('[MapController] friend fetch error: $e');
+    } finally {
+      isFriendLoading.value = false;
+    }
+  }
+
+  // ── REFRESH ───────────────────────────────────────────────────────────────
+
+  Future<void> refreshVenues() async {
+    await _fetchAndBuildVenueMarkers();
+    _applyFilterInstant();
+  }
+
+  Future<void> refreshFriends() async {
+    await _fetchAndBuildFriendMarkers();
+    _applyFilterInstant();
+  }
+
+  Future<void> refreshAll() async {
+    await Future.wait([
+      _fetchAndBuildVenueMarkers(),
+      _fetchAndBuildFriendMarkers(),
+    ]);
+
+    _applyFilterInstant();
+  }
+
+  Future<void> _refreshForCurrentFilter() async {
     switch (selectedFilter.value) {
-      case 'By User':
-        await _loadMarkersFromList(mapUsers);
+      case 'By Venue':
+        await _fetchAndBuildVenueMarkers();
         break;
 
       case 'By Friend':
-        await _loadMarkersFromList(mapFriends);
+        await _fetchAndBuildFriendMarkers();
+        break;
+
+      default:
+        await Future.wait([
+          _fetchAndBuildVenueMarkers(),
+          _fetchAndBuildFriendMarkers(),
+        ]);
+    }
+
+    _applyFilterInstant();
+  }
+
+  // ── FILTER ────────────────────────────────────────────────────────────────
+
+  void _applyFilterInstant() {
+    final Set<Marker> next = {};
+
+    if (_currentLocationMarker != null) {
+      next.add(_currentLocationMarker!);
+    }
+
+    switch (selectedFilter.value) {
+      case 'By Friend':
+        next.addAll(_friendMarkers.values);
         break;
 
       case 'By Venue':
-        await _loadMarkersFromList(mapVenues);
+        next.addAll(_venueMarkers.values);
         break;
 
-      case 'All':
       default:
-        await _loadMarkersFromList(mapUsers);
-        await _loadMarkersFromList(mapFriends);
-        await _loadMarkersFromList(mapVenues);
-        break;
+        next.addAll(_friendMarkers.values);
+        next.addAll(_venueMarkers.values);
+    }
+
+    markers.value = next;
+  }
+
+  List<dynamic> activeList() {
+    switch (selectedFilter.value) {
+      case 'By Friend':
+        return nearbyFriends.toList();
+
+      case 'By Venue':
+        return nearbySocials.toList();
+
+      default:
+        return [...nearbyFriends, ...nearbySocials];
     }
   }
 
-  // ── Generic loader — works for any list ──────────────────────────────────
-  Future<void> _loadMarkersFromList(
-      List<Map<String, dynamic>> list) async {
-    for (final item in list) {
-      final BitmapDescriptor icon =
-      await _createCircularMarker(item['image']);
-      final marker = Marker(
-        markerId: MarkerId(item['id']),
-        position: LatLng(item['lat'], item['lng']),
-        icon: icon,
-        anchor: const Offset(0.5, 0.5),
-      );
-      markers.add(marker);
+  String panelLabel() {
+    switch (selectedFilter.value) {
+      case 'By Friend':
+        return 'Nearby Friends';
+
+      case 'By Venue':
+        return 'Nearby Venues';
+
+      default:
+        return 'Friends & Venues';
     }
   }
 
-  // ── Creates a circular avatar bitmap for map marker ───────────────────────
-  Future<BitmapDescriptor> _createCircularMarker(String assetPath) async {
-    final ByteData data = await rootBundle.load(assetPath);
-    final Uint8List bytes = data.buffer.asUint8List();
-    final ui.Codec codec = await ui.instantiateImageCodec(
+  // ── MARKER HELPERS ────────────────────────────────────────────────────────
+
+  Future<BitmapDescriptor> _createPlaceholderVenueMarker({String label = ''}) {
+    return _drawPlaceholderMarker(
+      label: label,
+      bgColor: const ui.Color(0xFFDDDDDD),
+      iconCode: Icons.storefront.codePoint,
+      iconFamily: Icons.storefront.fontFamily,
+      iconColor: const Color(0xFF757575),
+    );
+  }
+
+  Future<BitmapDescriptor> _createPlaceholderFriendMarker({String label = ''}) {
+    return _drawPlaceholderMarker(
+      label: label,
+      bgColor: const ui.Color(0xFF6C63FF),
+      iconCode: Icons.person.codePoint,
+      iconFamily: Icons.person.fontFamily,
+      iconColor: Colors.white,
+    );
+  }
+
+  Future<BitmapDescriptor> _drawPlaceholderMarker({
+    required String label,
+    required ui.Color bgColor,
+    required int iconCode,
+    required String? iconFamily,
+    required Color iconColor,
+  }) async {
+    const double size = 120;
+    const double r = 60;
+
+    final rec = ui.PictureRecorder();
+    final can = Canvas(rec);
+
+    can.drawCircle(const Offset(r, r), r, Paint()..color = bgColor);
+
+    final ip = TextPainter(textDirection: ui.TextDirection.ltr)
+      ..text = TextSpan(
+        text: String.fromCharCode(iconCode),
+        style: TextStyle(
+          fontSize: 56,
+          fontFamily: iconFamily,
+          color: iconColor,
+        ),
+      )
+      ..layout();
+
+    ip.paint(can, Offset(r - ip.width / 2, r - ip.height / 2));
+
+    final img = await rec.endRecording().toImage(size.toInt(), size.toInt());
+
+    final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+
+    return BitmapDescriptor.fromBytes(bytes!.buffer.asUint8List());
+  }
+
+  Future<BitmapDescriptor> _createCircularMarkerFromUrl(
+      String url, {
+        String label = '',
+      }) async {
+    try {
+      final res = await http
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 10));
+
+      if (res.statusCode == 200) {
+        return _bytesToCircularMarker(res.bodyBytes, label: label);
+      }
+    } catch (_) {}
+
+    return label.isNotEmpty
+        ? _createPlaceholderVenueMarker(label: label)
+        : _createPlaceholderFriendMarker();
+  }
+
+  Future<BitmapDescriptor> _bytesToCircularMarker(
+      Uint8List bytes, {
+        String label = '',
+      }) async {
+    const double size     = 120;
+    const double bw       = 4;
+    const double r        = 60;
+    const double gap      = 6;
+    const double padH     = 10;
+    const double padV     = 4;
+    const double fontSize = 22;
+
+    final codec = await ui.instantiateImageCodec(
       bytes,
       targetWidth: 120,
       targetHeight: 120,
     );
-    final ui.FrameInfo fi = await codec.getNextFrame();
-    final ui.Image image = fi.image;
 
-    final ui.PictureRecorder recorder = ui.PictureRecorder();
-    final Canvas canvas = Canvas(recorder);
-    const double size = 120;
-    const double borderWidth = 4;
-    const double radius = size / 2;
+    final image = (await codec.getNextFrame()).image;
 
-    // White border circle
-    final Paint borderPaint = Paint()..color = ui.Color(0xFFFFFFFF);
-    canvas.drawCircle(Offset(radius, radius), radius, borderPaint);
+    // Measure label
+    TextPainter? lp;
+    if (label.isNotEmpty) {
+      lp = TextPainter(textDirection: ui.TextDirection.ltr)
+        ..text = TextSpan(
+          text: label.length > 12 ? '${label.substring(0, 11)}…' : label,
+          style: const TextStyle(
+            fontSize:   fontSize,
+            fontWeight: FontWeight.w600,
+            color:      Color(0xFF1A1A2E),
+          ),
+        )
+        ..layout(maxWidth: 200);
+    }
 
-    // Clip to circle
-    final Path clipPath = Path()
-      ..addOval(Rect.fromCircle(
-        center: Offset(radius, radius),
-        radius: radius - borderWidth,
-      ));
-    canvas.clipPath(clipPath);
+    final double pillW   = lp != null ? lp.width  + padH * 2 : 0;
+    final double pillH   = lp != null ? lp.height + padV * 2 : 0;
+    final double canvasW = pillW > size ? pillW : size;
+    final double totalH  = size + (lp != null ? gap + pillH : 0);
+    final double cox     = (canvasW - size) / 2;
 
-    // Draw image
-    paintImage(
-      canvas: canvas,
-      rect: Rect.fromLTWH(
-        borderWidth,
-        borderWidth,
-        size - borderWidth * 2,
-        size - borderWidth * 2,
+    final rec = ui.PictureRecorder();
+    final can = Canvas(rec);
+
+    // White border
+    can.drawCircle(
+      Offset(cox + r, r),
+      r,
+      Paint()..color = const ui.Color(0xFFFFFFFF),
+    );
+
+    // Clip & paint photo
+    can.save();
+    can.clipPath(
+      Path()..addOval(
+        Rect.fromCircle(center: Offset(cox + r, r), radius: r - bw),
       ),
-      image: image,
-      fit: BoxFit.cover,
     );
+    paintImage(
+      canvas: can,
+      rect:   Rect.fromLTWH(cox + bw, bw, size - bw * 2, size - bw * 2),
+      image:  image,
+      fit:    BoxFit.cover,
+    );
+    can.restore();
 
-    final ui.Image markerImage = await recorder
+    // Name pill
+    if (lp != null) {
+      final double pillX = (canvasW - pillW) / 2;
+      final double pillY = size + gap;
+      final rrect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(pillX, pillY, pillW, pillH),
+        const Radius.circular(20),
+      );
+      can.drawRRect(
+        rrect.shift(const Offset(0, 1)),
+        Paint()
+          ..color      = const ui.Color(0x22000000)
+          ..maskFilter = const ui.MaskFilter.blur(ui.BlurStyle.normal, 3),
+      );
+      can.drawRRect(rrect, Paint()..color = const ui.Color(0xFFFFFFFF));
+      lp.paint(can, Offset(pillX + padH, pillY + padV));
+    }
+
+    final img = await rec
         .endRecording()
-        .toImage(size.toInt(), size.toInt());
-    final ByteData? byteData =
-    await markerImage.toByteData(format: ui.ImageByteFormat.png);
-    return BitmapDescriptor.fromBytes(byteData!.buffer.asUint8List());
-  }
-
-  void addMarker(LatLng position, String id, String title) {
-    final newMarker = Marker(
-      markerId: MarkerId(id),
-      position: position,
-      infoWindow: InfoWindow(title: title),
-    );
-    markers.add(newMarker);
+        .toImage(canvasW.toInt(), totalH.toInt());
+    final b2  = await img.toByteData(format: ui.ImageByteFormat.png);
+    return BitmapDescriptor.fromBytes(b2!.buffer.asUint8List());
   }
 
   Future<BitmapDescriptor> _resizeMarker(String path, int width) async {
-    final ByteData data = await rootBundle.load(path);
-    final Uint8List bytes = data.buffer.asUint8List();
+    final data = await rootBundle.load(path);
 
-    final ui.Codec codec = await ui.instantiateImageCodec(
-      bytes,
-      targetWidth: width, // 👈 control size here
+    final codec = await ui.instantiateImageCodec(
+      data.buffer.asUint8List(),
+      targetWidth: width,
     );
 
-    final ui.FrameInfo fi = await codec.getNextFrame();
-    final Uint8List resizedBytes = (await fi.image.toByteData(
+    final fi = await codec.getNextFrame();
+
+    final out = (await fi.image.toByteData(
       format: ui.ImageByteFormat.png,
     ))!
         .buffer
         .asUint8List();
 
-    return BitmapDescriptor.fromBytes(resizedBytes);
-  }
-  Future<void> _addCurrentLocationMarker() async {
-    final BitmapDescriptor icon =
-    await _resizeMarker("assets/image/current_location.png", 60);
-
-    final marker = Marker(
-      markerId: const MarkerId("current_location"),
-      position: LatLng(
-        currentPosition.value.latitude,
-        currentPosition.value.longitude,
-      ), // 👈 ensure fresh value
-      icon: icon,
-      anchor: const Offset(0.5, 1.0), // 👈 FIXED
-    );
-
-    markers.add(marker);
+    return BitmapDescriptor.fromBytes(out);
   }
 }

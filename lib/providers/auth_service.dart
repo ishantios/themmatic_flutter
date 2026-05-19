@@ -1,4 +1,3 @@
-// lib/app/services/auth_service.dart
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -8,30 +7,32 @@ class AuthService extends GetxService {
   RxString token  = ''.obs;
   RxString userId = ''.obs;
 
-  // ✅ SET TOKEN + SAVE
   Future<void> setToken(String t) async {
     token.value = t;
-
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('token', t);
   }
 
-  // ✅ LOAD TOKEN (app start pe)
   Future<void> loadToken() async {
     final prefs = await SharedPreferences.getInstance();
     token.value = prefs.getString('token') ?? '';
+    userId.value = prefs.getString('userId') ?? ''; // ✅ ADD THIS
   }
 
-  void setUserId(String id) => userId.value = id;
+  // ✅ setUserId mein bhi save karo SharedPreferences mein
+  Future<void> setUserId(String id) async {
+    userId.value = id;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('userId', id); // ✅ ADD THIS
+  }
 
   bool get isLoggedIn => token.value.isNotEmpty;
 
-  // ✅ LOGOUT
   Future<void> logout() async {
     token.value = '';
     userId.value = '';
-
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('token');
+    await prefs.remove('userId'); // ✅ ADD THIS
   }
 }

@@ -1,8 +1,8 @@
-// lib/app/modules/profile/views/profile_view.dart
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:tap/app/modules/profile/controllers/profile_controller.dart';
+import 'package:tap/app/modules/profile/views/setting_view.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/constant/styles.dart';
 import '../../../../providers/user_controller.dart' show UserController;
@@ -50,7 +50,7 @@ class ProfileView extends GetView<ProfileController> {
           ),
           actions: [
             IconButton(
-              onPressed: () {},
+              onPressed: () => Get.to(() => const SettingsView()),
               icon: Icon(Icons.settings, color: Colors.black, size: 24.sp),
             ),
             SizedBox(width: 8.w),

@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../Model/social_category_model.dart';
 
-
 class SocialApiResponse {
   final bool success;
   final dynamic data;
@@ -121,7 +120,6 @@ class SocialProvider {
   }
 
   /// GET /api/v1/socials/checkin/active
-  /// Returns current user's active check-in or null
   Future<SocialApiResponse> getActiveCheckIn(String token) async {
     final uri = Uri.parse('$_baseUrl/api/v1/socials/checkin/active');
     final response = await http
@@ -131,10 +129,35 @@ class SocialProvider {
   }
 
   /// GET /api/v1/socials/:socialId/active-users
+  /// Supports optional filters: language, gender, minAge, maxAge, search, habit, vibe
   Future<SocialApiResponse> getActiveUsers(
-      String token, String socialId) async {
+      String token,
+      String socialId, {
+        String? language,
+        String? gender,
+        int? minAge,
+        int? maxAge,
+        String? search,
+        String? habit,
+        String? vibe,
+      }) async {
+    final queryParams = <String, String>{
+      if (language != null && language.isNotEmpty) 'language': language,
+      if (gender != null && gender.isNotEmpty && gender != 'All')
+        'gender': gender.toLowerCase(),
+      if (minAge != null) 'minAge': minAge.toString(),
+      if (maxAge != null) 'maxAge': maxAge.toString(),
+      if (search != null && search.isNotEmpty) 'search': search,
+      if (habit != null && habit.isNotEmpty && habit != 'None')
+        'habit': habit.toLowerCase(),
+      if (vibe != null && vibe.isNotEmpty) 'vibe': vibe.toLowerCase(),
+    };
+
     final uri =
-    Uri.parse('$_baseUrl/api/v1/socials/$socialId/active-users');
+    Uri.parse('$_baseUrl/api/v1/socials/$socialId/active-users').replace(
+      queryParameters: queryParams.isNotEmpty ? queryParams : null,
+    );
+
     final response = await http
         .get(uri, headers: _authHeaders(token))
         .timeout(const Duration(seconds: 30));
@@ -156,6 +179,17 @@ class SocialProvider {
         .timeout(const Duration(seconds: 30));
     return _handleResponse(response);
   }
+
+  /// GET /api/v1/socials/:socialId/meta
+  Future<SocialApiResponse> getSocialMeta(String token, String socialId) async {
+    final uri = Uri.parse('$_baseUrl/api/v1/socials/$socialId/meta');
+    final response = await http
+        .get(uri, headers: _authHeaders(token))
+        .timeout(const Duration(seconds: 30));
+    return _handleResponse(response);
+  }
+
+  /// GET /api/v1/socials?search=&category_id=
   Future<SocialApiResponse> searchSocials({
     required String token,
     String query = '',
@@ -164,11 +198,9 @@ class SocialProvider {
     final uri = Uri.parse(
       '$_baseUrl/api/v1/socials?search=$query&category_id=$categoryId',
     );
-
     final response = await http
         .get(uri, headers: _authHeaders(token))
         .timeout(const Duration(seconds: 30));
-
     return _handleResponse(response);
   }
 }

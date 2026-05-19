@@ -180,6 +180,19 @@ class IntroDetailsView extends GetView<IntroDetailsController> {
         case 1:
           if (c.name.value.isEmpty) { Get.snackbar('Error', 'Please enter your name'); return; }
           if (c.selectedProfession.value.isEmpty) { Get.snackbar('Error', 'Please select a profession'); return; }
+          final age = DateTime.now().year - c.selectedYear.value;
+          if (age < 18) {
+            Get.snackbar(
+              'Age Restriction',
+              'You must be at least 18 years old to use this app.',
+              snackPosition: SnackPosition.TOP,
+              backgroundColor: const Color(0xFFE07A5F),
+              colorText: Colors.white,
+              duration: const Duration(seconds: 3),
+              icon: const Icon(Icons.warning_amber_rounded, color: Colors.white),
+            );
+            return;
+          }
           break;
         case 2: Get.snackbar('Error', 'Please select a gender'); return;
         case 3:
@@ -1063,8 +1076,24 @@ class _VibesStep extends StatelessWidget {
         Text("Which vibes describe your energy?",
             style: PopSemiBol.copyWith(fontSize: 24.sp, fontWeight: FontWeight.w600, height: 1.3)),
         SizedBox(height: 14.h),
-        Text("Select the vibes you enjoy being around.",
-            style: popLWC.copyWith(fontSize: 14.sp, height: 1.5, color: Colors.grey.shade600)),
+        Obx(() => RichText(
+          text: TextSpan(
+            style: popLWC.copyWith(fontSize: 14.sp, height: 1.5, color: Colors.grey.shade600),
+            children: [
+              const TextSpan(text: "Select the vibes you enjoy being around. "),
+              TextSpan(
+                text: "(${controller.selectedVibes.length}/5)",
+                style: popLWC.copyWith(
+                  fontSize: 14.sp,
+                  fontWeight: FontWeight.bold,
+                  color: controller.selectedVibes.length >= 5
+                      ? const Color(0xFFE07A5F)
+                      : Colors.grey.shade600,
+                ),
+              ),
+            ],
+          ),
+        )),
         SizedBox(height: 1.h),
         SizedBox(height: 20.h),
         Expanded(

@@ -20,30 +20,6 @@ class HomeController extends GetxController {
     currentIndex.value = index;
   }
 
-  List<EventModel> events = [
-    EventModel(
-      image: "assets/image/arjit.jpg",
-      title: "Arijit Singh – I Am Home India Tour 2025–26 | Indore",
-      date: "Sat, 22 Nov, 7:00PM",
-      location: "India",
-      rating: 4.1,
-    ),
-    EventModel(
-      image: "assets/image/smash.png",
-      title: "Live Concert Night | Bhopal",
-      date: "Sun, 10 Dec, 6:00PM",
-      location: "India",
-      rating: 4.3,
-    ),
-    EventModel(
-      image: "assets/image/person_pic.jpg",
-      title: "Music Fest 2026 | Delhi",
-      date: "Mon, 5 Jan, 8:00PM",
-      location: "India",
-      rating: 4.5,
-    ),
-  ];
-
   void onPageChanged(int index) {
     currentPage.value = index;
   }

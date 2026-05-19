@@ -88,10 +88,12 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
+        backgroundColor: Colors.white,
         title: const Text("Search"),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: const Icon(Icons.arrow_back_ios),
           onPressed: () => Get.back(),
         ),
       ),
@@ -150,7 +152,7 @@ class _SearchScreenState extends State<SearchScreen> {
         margin: const EdgeInsets.all(8),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? Colors.black : Colors.grey.shade200,
+          color: isSelected ? Colors.black : Color(0xFFEEEDEF),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
@@ -199,12 +201,12 @@ class _SearchScreenState extends State<SearchScreen> {
         margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: const Color(0xFFF5F7F8),
+          color: const Color(0xFFEEEDEF),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           children: [
-            const Icon(Icons.storefront, size: 40),
+            const Icon(Icons.storefront, size: 30),
             const SizedBox(width: 10),
             Expanded(
               child: Column(

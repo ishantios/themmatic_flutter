@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../Model/saocial_model.dart';
 import '../../../../Search.dart';
 import '../../../../core/constant/styles.dart';
 import '../../../routes/app_pages.dart';
@@ -170,23 +171,60 @@ class _HomeViewState extends State<HomeView> {
                     ),
                   ),
                   SizedBox(height: 15.h),
-                  SizedBox(
-                    height: 450.h,
-                    child: PageView.builder(
-                      controller: controller.pageController,
-                      itemCount: controller.events.length,
-                      onPageChanged: controller.onPageChanged,
-                      itemBuilder: (context, index) {
-                        return Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 12.w),
-                          child: _FlipCard(
-                            frontImage: controller.events[index].image,
-                            controller: controller,
+                  Obx(() {
+                    final socialController = Get.find<SocialController>();
+                    final list = socialController.socials; // getAllSocials() already fetched
+
+                    if (socialController.isLoading.value) {
+                      return SizedBox(
+                        height: 450.h,
+                        child: const Center(child: CircularProgressIndicator()),
+                      );
+                    }
+
+                    if (list.isEmpty) {
+                      return SizedBox(
+                        height: 450.h,
+                        child: Center(
+                          child: Text(
+                            'No venues available',
+                            style: TextStyle(color: Colors.grey, fontSize: 14.sp),
                           ),
-                        );
-                      },
-                    ),
-                  ),
+                        ),
+                      );
+                    }
+
+                    return SizedBox(
+                      height: 450.h,
+                      child: PageView.builder(
+                        controller: controller.pageController,
+                        itemCount: list.length,
+                        onPageChanged: controller.onPageChanged,
+                        itemBuilder: (context, index) {
+                          final social = list[index];
+                          return Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 12.w),
+                            child: Obx(() {
+                              final coverUrl =
+                                  socialController.socialCoverUrls[social.id] ?? '';
+                              return GestureDetector(
+                                onTap: () {
+                                  socialController.fetchSocialById(social.id);
+                                  socialController.fetchActiveUsers(social.id);
+                                  Get.toNamed(Routes.social, arguments: social);
+                                },
+                                child: _FlipCard(
+                                  social: social,
+                                  coverUrl: coverUrl,
+                                  controller: controller,
+                                ),
+                              );
+                            }),
+                          );
+                        },
+                      ),
+                    );
+                  }),
                   SizedBox(height: 80.h),
                 ],
               ),
@@ -211,18 +249,21 @@ class _HomeViewState extends State<HomeView> {
             Icon(Icons.location_on,
                 color: const Color(0xFFABAAB3), size: 28.sp),
             SizedBox(width: 6.w),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  controller.cityName.value,
-                  style: PopMedium.copyWith(
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black,
-                  ),
-                ),
+            Flexible(
+            child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+            Text(
+            controller.cityName.value,
+            style: PopMedium.copyWith(
+            fontSize: 16.sp,
+            fontWeight: FontWeight.bold,
+            color: Colors.black,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            ),
                 GestureDetector(
                   onTap: () {
                     print("Change Location");
@@ -239,6 +280,7 @@ class _HomeViewState extends State<HomeView> {
                 ),
               ],
             ),
+            )
           ],
         );
       }),
@@ -552,9 +594,15 @@ class _HomeViewState extends State<HomeView> {
 
 // ─── Flip Card ────────────────────────────────────────────────────────────────
 class _FlipCard extends StatefulWidget {
-  final String frontImage;
+  final SocialModel social;
+  final String coverUrl;
   final HomeController controller;
-  const _FlipCard({required this.frontImage, required this.controller});
+
+  const _FlipCard({
+    required this.social,
+    required this.coverUrl,
+    required this.controller,
+  });
 
   @override
   State<_FlipCard> createState() => _FlipCardState();
@@ -585,6 +633,12 @@ class _FlipCardState extends State<_FlipCard>
   }
 
   void _flip() {
+    if (!_isFlipped) {
+      // ✅ Sirf front→back flip par fetch karo
+      final sc = Get.find<SocialController>();
+      sc.fetchSocialMeta(widget.social.id);
+      sc.fetchActiveUsers(widget.social.id);
+    }
     if (_isFlipped) {
       _animController.reverse();
     } else {
@@ -626,36 +680,94 @@ class _FlipCardState extends State<_FlipCard>
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset(widget.frontImage, fit: BoxFit.cover),
+          // ── Cover Image ──────────────────────────────
+          widget.coverUrl.isNotEmpty
+              ? Image.network(
+            widget.coverUrl,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => _imageFallback(),
+          )
+              : _imageFallback(),
+
+          // ── Dark gradient overlay ─────────────────────
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  Colors.transparent,
+                  Colors.black.withOpacity(0.65),
+                ],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              ),
+            ),
+          ),
+
+          // ── Bottom info ───────────────────────────────
           Positioned(
             bottom: 16.h,
+            left: 16.w,
             right: 16.w,
-            child: Container(
-              padding:
-              EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
-              decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.55),
-                borderRadius: BorderRadius.circular(20.r),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.people, color: Colors.white, size: 14.sp),
-                  SizedBox(width: 4.w),
-                  Text(
-                    "Live Crowd",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 12.sp,
-                      fontWeight: FontWeight.w500,
-                    ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                // Venue name
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        widget.social.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16.sp,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                SizedBox(width: 8.w),
+                // Live Crowd flip badge
+                Container(
+                  padding: EdgeInsets.symmetric(
+                      horizontal: 12.w, vertical: 6.h),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.55),
+                    borderRadius: BorderRadius.circular(20.r),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.people,
+                          color: Colors.white, size: 14.sp),
+                      SizedBox(width: 4.w),
+                      Text(
+                        "Live Crowd",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12.sp,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _imageFallback() {
+    return Container(
+      color: const Color(0xFFEEEDEF),
+      child: Icon(Icons.storefront, size: 64.sp, color: Colors.black26),
     );
   }
 
@@ -666,7 +778,8 @@ class _FlipCardState extends State<_FlipCard>
         color: Colors.white,
         child: SingleChildScrollView(
           physics: const NeverScrollableScrollPhysics(),
-          child: liveCrowdCard(widget.controller),
+          // ✅ social.id pass karo
+          child: liveCrowdCard(widget.social.id),
         ),
       ),
     );

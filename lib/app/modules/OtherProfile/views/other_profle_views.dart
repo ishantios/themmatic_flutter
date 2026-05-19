@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
@@ -28,10 +29,12 @@ class OtherProfileView extends GetView<OtherProfileController> {
               children: [
                 GestureDetector(
                   onTap: () => Get.back(),
-                  child: Icon(Icons.arrow_back_ios_new, size: 24.sp, color: Colors.black),
+                  child: Icon(Icons.arrow_back_ios_new,
+                      size: 24.sp, color: Colors.black),
                 ),
                 SizedBox(width: 10.w),
-                Text('Ramdomes', style: PopSemiBol.copyWith(color: Colors.black)),
+                Text(person.name,
+                    style: PopSemiBol.copyWith(color: Colors.black)),
               ],
             ),
           ),
@@ -51,11 +54,16 @@ class OtherProfileView extends GetView<OtherProfileController> {
                   width: double.infinity,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(20.r),
-                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, spreadRadius: 2)],
+                    boxShadow: [
+                      BoxShadow(
+                          color: Colors.black.withOpacity(0.05),
+                          blurRadius: 10,
+                          spreadRadius: 2)
+                    ],
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(20.r),
-                    child: Image.asset(person.image, fit: BoxFit.cover),
+                    child: _buildPhoto(person.photo),
                   ),
                 ),
                 SizedBox(height: 25.h),
@@ -70,20 +78,26 @@ class OtherProfileView extends GetView<OtherProfileController> {
                         children: [
                           Row(
                             children: [
-                              Text(
-                                "${person.name}, ${person.age}",
-                                style: PopSemiBol.copyWith(fontSize: 24.sp, color: Colors.black),
+                              Flexible(
+                                child: Text(
+                                  person.age > 0
+                                      ? "${person.name}, ${person.age}"
+                                      : person.name,
+                                  style: PopSemiBol.copyWith(
+                                      fontSize: 24.sp, color: Colors.black),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                              SizedBox(width: 8.w),
-                              if (person.isVerified)
-                                Image.asset("assets/image/verified.png", height: 22.h, width: 22.w),
                             ],
                           ),
-                          SizedBox(height: 4.h),
-                          Text(
-                            person.profession,
-                            style: RegReg.copyWith(fontSize: 16.sp, color: Colors.grey[600]),
-                          ),
+                          if (person.profession.isNotEmpty) ...[
+                            SizedBox(height: 4.h),
+                            Text(
+                              person.profession,
+                              style: RegReg.copyWith(
+                                  fontSize: 16.sp, color: Colors.grey[600]),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -92,39 +106,64 @@ class OtherProfileView extends GetView<OtherProfileController> {
                 SizedBox(height: 20.h),
 
                 // ── Attributes Row ─────────────────────────────────
-                Row(
-                  children: [
-                    if (person.gender.isNotEmpty) ...[
-                      _attributeItem(person.gender, person.genderImage),
-                      SizedBox(width: 25.w),
+                if (person.gender.isNotEmpty ||
+                    person.relationship.isNotEmpty ||
+                    person.personality.isNotEmpty) ...[
+                  Row(
+                    children: [
+                      if (person.gender.isNotEmpty) ...[
+                        _attributeItem(
+                            person.gender,
+                            person.gender.toLowerCase() == 'female' ||
+                                person.gender.toLowerCase() == 'woman'
+                                ? 'assets/image/Female.png'
+                                : 'assets/image/Male.png'),
+                        SizedBox(width: 25.w),
+                      ],
+                      if (person.relationship.isNotEmpty) ...[
+                        _attributeItem(person.relationship,
+                            'assets/image/single.png'),
+                        SizedBox(width: 25.w),
+                      ],
+                      if (person.personality.isNotEmpty)
+                        _attributeItem(
+                            person.personality, 'assets/image/introvert.png'),
                     ],
-                    if (person.relationship.isNotEmpty) ...[
-                      _attributeItem(person.relationship, person.relationshipImage),
-                      SizedBox(width: 25.w),
-                    ],
-                    if (person.personality.isNotEmpty)
-                      _attributeItem(person.personality, 'assets/image/introvert.png'),
-                  ],
-                ),
-
-                SizedBox(height: 15.h),
-                const Divider(thickness: 1),
+                  ),
+                  SizedBox(height: 15.h),
+                  const Divider(thickness: 1),
+                ],
 
                 // ── About Me ───────────────────────────────────────
-                SizedBox(height: 15.h),
-                Text("About Me", style: PopMed.copyWith(fontSize: 18.sp, fontWeight: FontWeight.bold, color: Colors.black)),
-                SizedBox(height: 8.h),
-                Text(
-                  person.about,
-                  style: RegReg.copyWith(fontSize: 15.sp, color: Colors.black87, fontWeight: FontWeight.w400, height: 1.5),
-                ),
-                SizedBox(height: 15.h),
-                const Divider(thickness: 1),
+                // Only show if non-empty
+                if (person.about.isNotEmpty) ...[
+                  SizedBox(height: 15.h),
+                  Text("About Me",
+                      style: PopMed.copyWith(
+                          fontSize: 18.sp,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black)),
+                  SizedBox(height: 8.h),
+                  Text(
+                    person.about,
+                    style: RegReg.copyWith(
+                        fontSize: 15.sp,
+                        color: Colors.black87,
+                        fontWeight: FontWeight.w400,
+                        height: 1.5),
+                  ),
+                  SizedBox(height: 15.h),
+                  const Divider(thickness: 1),
+                ],
 
                 // ── Vibes ──────────────────────────────────────────
                 if (person.vibes.isNotEmpty) ...[
                   SizedBox(height: 15.h),
-                  Text("Vibes", style: PopMed.copyWith(fontSize: 18.sp, fontWeight: FontWeight.bold, color: Colors.black)),
+                  Text("Vibes",
+                      style: PopMed.copyWith(
+                          fontSize: 18.sp,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black)),
                   SizedBox(height: 12.h),
                   Wrap(
                     spacing: 10.w,
@@ -138,12 +177,17 @@ class OtherProfileView extends GetView<OtherProfileController> {
                 // ── Language Known ─────────────────────────────────
                 if (person.languages.isNotEmpty) ...[
                   SizedBox(height: 15.h),
-                  Text("Language Known", style: PopMed.copyWith(fontSize: 18.sp, fontWeight: FontWeight.bold, color: Colors.black)),
+                  Text("Language Known",
+                      style: PopMed.copyWith(
+                          fontSize: 18.sp,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black)),
                   SizedBox(height: 12.h),
                   Wrap(
                     spacing: 10.w,
                     runSpacing: 10.h,
-                    children: person.languages.map((l) => _chipItem(l)).toList(),
+                    children:
+                    person.languages.map((l) => _chipItem(l)).toList(),
                   ),
                   SizedBox(height: 15.h),
                   const Divider(thickness: 1),
@@ -152,7 +196,11 @@ class OtherProfileView extends GetView<OtherProfileController> {
                 // ── Smoke ──────────────────────────────────────────
                 if (person.smoke.isNotEmpty) ...[
                   SizedBox(height: 15.h),
-                  Text("Smoke", style: PopMed.copyWith(fontSize: 18.sp, fontWeight: FontWeight.bold, color: Colors.black)),
+                  Text("Smoke",
+                      style: PopMed.copyWith(
+                          fontSize: 18.sp,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black)),
                   SizedBox(height: 12.h),
                   _chipItem(person.smoke),
                   SizedBox(height: 15.h),
@@ -162,7 +210,11 @@ class OtherProfileView extends GetView<OtherProfileController> {
                 // ── Drink ──────────────────────────────────────────
                 if (person.drink.isNotEmpty) ...[
                   SizedBox(height: 15.h),
-                  Text("Drink", style: PopMed.copyWith(fontSize: 18.sp, fontWeight: FontWeight.bold, color: Colors.black)),
+                  Text("Drink",
+                      style: PopMed.copyWith(
+                          fontSize: 18.sp,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black)),
                   SizedBox(height: 12.h),
                   _chipItem(person.drink),
                   SizedBox(height: 15.h),
@@ -171,7 +223,11 @@ class OtherProfileView extends GetView<OtherProfileController> {
 
                 // ── Social Media ───────────────────────────────────
                 SizedBox(height: 15.h),
-                Text("Social Media", style: PopMed.copyWith(fontSize: 18.sp, fontWeight: FontWeight.bold, color: Colors.black)),
+                Text("Social Media",
+                    style: PopMed.copyWith(
+                        fontSize: 18.sp,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black)),
                 SizedBox(height: 20.h),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -194,10 +250,49 @@ class OtherProfileView extends GetView<OtherProfileController> {
     );
   }
 
+  // ── Photo Builder — handles network, file, asset ───────────────────
+  Widget _buildPhoto(String photo) {
+    if (photo.isEmpty) {
+      return Container(
+        color: Colors.grey.shade200,
+        child: Center(
+          child: Icon(Icons.person, size: 80.sp, color: Colors.grey.shade400),
+        ),
+      );
+    }
+    if (photo.startsWith('http')) {
+      return Image.network(
+        photo,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => Container(
+          color: Colors.grey.shade200,
+          child: Center(
+            child:
+            Icon(Icons.person, size: 80.sp, color: Colors.grey.shade400),
+          ),
+        ),
+        loadingBuilder: (_, child, progress) {
+          if (progress == null) return child;
+          return Container(
+            color: Colors.grey.shade100,
+            child: const Center(
+              child: CircularProgressIndicator(color: Color(0xFF2F5D62)),
+            ),
+          );
+        },
+      );
+    }
+    if (photo.startsWith('/')) {
+      return Image.file(File(photo), fit: BoxFit.cover);
+    }
+    return Image.asset(photo, fit: BoxFit.cover);
+  }
+
   Widget _attributeItem(String label, String imagePath) {
     return Row(
       children: [
-        Image.asset(imagePath, width: 16.w, height: 16.h, fit: BoxFit.contain),
+        Image.asset(imagePath,
+            width: 16.w, height: 16.h, fit: BoxFit.contain),
         SizedBox(width: 4.w),
         Text(label, style: PopMed.copyWith(fontSize: 12.sp)),
       ],
@@ -211,23 +306,28 @@ class OtherProfileView extends GetView<OtherProfileController> {
         color: const Color(0xFFF1F5F5),
         borderRadius: BorderRadius.circular(10.r),
       ),
-      child: Text(label, style: RegReg.copyWith(fontSize: 14.sp, color: Colors.black87)),
+      child: Text(label,
+          style: RegReg.copyWith(fontSize: 14.sp, color: Colors.black87)),
     );
   }
 
   Widget _socialIcon(IconData icon) {
     return Container(
-      height: 44.h, width: 44.w,
-      decoration: const BoxDecoration(color: Color(0xFF2F5D62), shape: BoxShape.circle),
+      height: 44.h,
+      width: 44.w,
+      decoration:
+      const BoxDecoration(color: Color(0xFF2F5D62), shape: BoxShape.circle),
       child: Icon(icon, color: Colors.white, size: 20.sp),
     );
   }
 
   Widget _socialImage(String asset) {
     return Container(
-      height: 44.h, width: 44.w,
+      height: 44.h,
+      width: 44.w,
       padding: EdgeInsets.all(12.r),
-      decoration: const BoxDecoration(color: Color(0xFF2F5D62), shape: BoxShape.circle),
+      decoration:
+      const BoxDecoration(color: Color(0xFF2F5D62), shape: BoxShape.circle),
       child: Image.asset(asset, color: Colors.white, fit: BoxFit.contain),
     );
   }

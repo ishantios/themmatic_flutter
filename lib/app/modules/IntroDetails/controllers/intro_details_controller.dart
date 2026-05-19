@@ -1,8 +1,9 @@
-// lib/app/modules/intro_details/controllers/intro_details_controller.dart
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tap/app/routes/app_pages.dart';
@@ -29,8 +30,8 @@ class IntroDetailsController extends GetxController {
       currentStep.value++;
     } else {
       _saveToProfile();
-      _submitToApi();       // PUT profile data
-      _uploadPhotos();      // POST slot 0 photo
+      _submitToApi();
+      _uploadPhotos();
       Get.offAllNamed(Routes.allow);
     }
   }
@@ -51,25 +52,20 @@ class IntroDetailsController extends GetxController {
     profile.smoke.value        = selectedSmoke.value;
     profile.drink.value        = selectedDrink.value;
 
-    // Format DOB: "April 04, 1993"
     final month = _fullMonthName(selectedMonth.value);
     final day   = selectedDay.value.toString().padLeft(2, '0');
     profile.selectedDate.value = "$month $day, ${selectedYear.value}";
 
-    // Age
     profile.ageObs.value = DateTime.now().year - selectedYear.value;
 
-    // Lists
     profile.language.assignAll(selectedLanguages);
     profile.vibes.assignAll(selectedVibes);
 
-    // ✅ Sync all 4 photo slots to ProfileController
     for (int i = 0; i < photos.length; i++) {
       profile.photos[i] = photos[i];
     }
     profile.photos.refresh();
 
-    // ✅ Slot 0 drives the AppBar avatar
     profile.profilePhoto.value = photos.firstWhereOrNull((p) => p != null);
   }
 
@@ -132,7 +128,8 @@ class IntroDetailsController extends GetxController {
     return List.generate(max, (i) => i + 1);
   }
 
-  List<int> get years => List.generate(2026 - 1950 + 1, (i) => 1950 + i);
+  int get _maxBirthYear => DateTime.now().year - 18;
+  List<int> get years => List.generate(_maxBirthYear - 1950 + 1, (i) => 1950 + i);
 
   final RxInt ageObs = 0.obs;
   void _updateAge() => ageObs.value = DateTime.now().year - selectedYear.value;
@@ -151,9 +148,10 @@ class IntroDetailsController extends GetxController {
   }
 
   void updateYear(int year) {
-    selectedYear.value = year;
+    final clampedYear = year.clamp(1950, _maxBirthYear);
+    selectedYear.value = clampedYear;
     _updateAge();
-    final max = DateUtils.getDaysInMonth(year, selectedMonth.value);
+    final max = DateUtils.getDaysInMonth(clampedYear, selectedMonth.value);
     if (selectedDay.value > max) {
       selectedDay.value = max;
       dayCtrl.jumpToItem(max - 1);
@@ -227,6 +225,17 @@ class IntroDetailsController extends GetxController {
     if (selectedVibes.contains(vibe)) {
       selectedVibes.remove(vibe);
     } else {
+      if (selectedVibes.length >= 5) {
+        Get.snackbar(
+          'Limit Reached',
+          'You can select maximum 5 vibes',
+          snackPosition: SnackPosition.TOP,
+          backgroundColor: const Color(0xFFE07A5F),
+          colorText: Colors.white,
+          duration: const Duration(seconds: 2),
+        );
+        return;
+      }
       selectedVibes.add(vibe);
     }
   }
@@ -234,6 +243,9 @@ class IntroDetailsController extends GetxController {
   // ── Step 9: Photos ────────────────────────────────────────────────
   RxList<File?> photos = <File?>[null, null, null, null].obs;
   final ImagePicker _picker = ImagePicker();
+
+  // ── Loading state for face detection ─────────────────────────────
+  final RxBool isProcessingPhoto = false.obs;
 
   // ── Sync all 4 slots + avatar to ProfileController ────────────────
   void _syncPhotosToProfile() {
@@ -249,8 +261,9 @@ class IntroDetailsController extends GetxController {
     }
   }
 
+  // ── Pick → Crop → Face check → Save ──────────────────────────────
   Future<void> pickImage(int index, ImageSource source) async {
-    // ✅ Save form data before camera opens (Android kills state on camera launch)
+    // Save form state before camera launch (Android kills state on camera)
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString("name",        nameController.text);
     await prefs.setString("profession",  selectedProfession.value);
@@ -261,6 +274,7 @@ class IntroDetailsController extends GetxController {
     await prefs.setString("drink",       selectedDrink.value);
     await prefs.setString("smoke",       selectedSmoke.value);
 
+    // Request camera permission if needed
     if (source == ImageSource.camera) {
       final status = await Permission.camera.request();
       if (!status.isGranted) {
@@ -269,28 +283,102 @@ class IntroDetailsController extends GetxController {
       }
     }
 
-    final XFile? image = await _picker.pickImage(source: source);
+    // Pick image
+    final XFile? picked = await _picker.pickImage(
+      source: source,
+      imageQuality: 90,
+    );
+    if (picked == null) return;
 
-    if (image != null) {
-      // ✅ Restore form data after camera closes
-      await _restoreDataFromPrefs();
+    // Restore form data after camera closes
+    await _restoreDataFromPrefs();
 
-      final firstEmpty  = photos.indexWhere((p) => p == null);
-      final targetIndex = firstEmpty != -1 ? firstEmpty : index;
+    // ── Step 1: Crop ──────────────────────────────────────────────
+    final CroppedFile? cropped = await ImageCropper().cropImage(
+      sourcePath: picked.path,
+      aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+      compressQuality: 90,
+      uiSettings: [
+        AndroidUiSettings(
+          toolbarTitle: 'Adjust Photo',
+          toolbarColor: const Color(0xFF2A9D8F),
+          toolbarWidgetColor: Colors.white,
+          activeControlsWidgetColor: const Color(0xFF2A9D8F),
+          backgroundColor: Colors.black,
+          cropFrameColor: Colors.white,
+          cropGridColor: Colors.white30,
+          lockAspectRatio: true,
+          hideBottomControls: false,
+          showCropGrid: true,
+          initAspectRatio: CropAspectRatioPreset.square,
+        ),
+      ],
+    );
 
-      photos[targetIndex] = File(image.path);
+    if (cropped == null) return; // user cancelled crop
+
+    // ── Step 2: Face detection (show loader) ──────────────────────
+    isProcessingPhoto.value = true;
+
+    try {
+      final bool hasHuman = await _containsHumanFace(cropped.path);
+
+      if (!hasHuman) {
+        Get.snackbar(
+          'No Person Detected',
+          'Please upload a photo that clearly shows a human face.',
+          snackPosition: SnackPosition.TOP,
+          backgroundColor: const Color(0xFFE07A5F),
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(12),
+          borderRadius: 12,
+          duration: const Duration(seconds: 3),
+          icon: const Icon(Icons.face_retouching_off, color: Colors.white),
+        );
+        return;
+      }
+
+      // ── Step 3: Save to slot ────────────────────────────────────
+      final int firstEmpty  = photos.indexWhere((p) => p == null);
+      final int targetIndex = firstEmpty != -1 ? firstEmpty : index;
+
+      photos[targetIndex] = File(cropped.path);
       photos.refresh();
 
-      // ✅ Sync all 4 slots + avatar immediately so HomeView updates live
       _syncPhotosToProfile();
+
+    } finally {
+      isProcessingPhoto.value = false;
+    }
+  }
+
+  // ── On-device face detection ──────────────────────────────────────
+  Future<bool> _containsHumanFace(String imagePath) async {
+    final FaceDetector detector = FaceDetector(
+      options: FaceDetectorOptions(
+        performanceMode: FaceDetectorMode.accurate,
+        enableClassification: false,
+        enableLandmarks: false,
+        enableTracking: false,
+        minFaceSize: 0.10, // detect faces that are ≥10% of image size
+      ),
+    );
+
+    try {
+      final InputImage inputImage = InputImage.fromFilePath(imagePath);
+      final List<Face> faces = await detector.processImage(inputImage);
+      return faces.isNotEmpty;
+    } catch (e) {
+      debugPrint('Face detection error: $e');
+      return true; // fail-open: detection error should not block the user
+    } finally {
+      detector.close();
     }
   }
 
   void removePhoto(int index) {
     photos[index] = null;
     photos.refresh();
-
-    // ✅ Sync all 4 slots + recalculate avatar
     _syncPhotosToProfile();
   }
 
@@ -302,10 +390,11 @@ class IntroDetailsController extends GetxController {
     return true;
   }
 
+  // ── Lifecycle ─────────────────────────────────────────────────────
   @override
   void onInit() {
     super.onInit();
-    selectedYear.value  = 2008;
+    selectedYear.value = DateTime.now().year - 18;
     selectedMonth.value = 1;
     selectedDay.value   = 1;
     _updateAge();
@@ -324,13 +413,16 @@ class IntroDetailsController extends GetxController {
     super.onClose();
   }
 
+  // ── Restore data from SharedPreferences ──────────────────────────
   Future<void> _restoreDataFromPrefs() async {
     final prefs = await SharedPreferences.getInstance();
     nameController.text      = prefs.getString("name")        ?? '';
+    name.value               = nameController.text;
     selectedProfession.value = prefs.getString("profession")  ?? '';
     selectedGender.value     = prefs.getString("gender")      ?? '';
     selectedRelation.value   = prefs.getString("relation")    ?? '';
     emailController.text     = prefs.getString("email")       ?? '';
+    email.value              = emailController.text;
     selectedPersonal.value   = prefs.getString("personality") ?? '';
     selectedDrink.value      = prefs.getString("drink")       ?? '';
     selectedSmoke.value      = prefs.getString("smoke")       ?? '';

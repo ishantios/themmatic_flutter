@@ -166,11 +166,11 @@ class AppPages {
       page: () => const UpdateLanguageView(),
       binding: UpdateLanguageBinding(),
     ),
-    GetPage(
-      name: Routes.liveCrowd,
-      page: () => LiveCrowdView(),
-      binding: HomeBinding(),
-    ),
+    // GetPage(
+    //   name: Routes.liveCrowd,
+    //   page: () => LiveCrowdView(),
+    //   binding: HomeBinding(),
+    // ),
     GetPage(
       name: Routes.checkFailed,
       page: () => CheckInView(),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:tap/app/modules/social/views/premium_dialog.dart';
 import '../../../../Model/saocial_model.dart';
 import '../../../../core/constant/styles.dart';
 import '../../../routes/app_pages.dart';
@@ -37,34 +38,49 @@ class SocialView extends GetView<SocialController> {
       titleSpacing: 16.w,
       title: Row(
         children: [
-          Icon(Icons.location_on, color: const Color(0XFFABAAB3), size: 28.sp),
+          Icon(Icons.location_on, color: Color(0XFFABAAB3), size: 28.sp),
           SizedBox(width: 6.w),
-          Obx(() => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                homeController.cityName.value,
-                style: PopMedium.copyWith(
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black,
-                ),
-              ),
-              GestureDetector(
-                onTap: () => debugPrint('Change Location'),
-                child: Row(
-                  children: [
-                    Text('Change ',
-                        style: PopMdm.copyWith(
-                            fontSize: 12.sp, color: Colors.grey)),
-                    Icon(Icons.keyboard_arrow_down,
-                        size: 16.sp, color: Colors.grey),
-                  ],
-                ),
-              ),
-            ],
-          )),
+          Flexible(
+            child: Obx(() {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    homeController.cityName.value,
+                    style: PopMedium.copyWith(
+                      fontSize: 16.sp,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  GestureDetector(
+                    onTap: () {
+                      print("Change Location");
+                    },
+                    child: Row(
+                      children: [
+                        Text(
+                          "Change ",
+                          style: PopMdm.copyWith(
+                            fontSize: 12.sp,
+                            color: Colors.grey,
+                          ),
+                        ),
+                        Icon(
+                          Icons.keyboard_arrow_down,
+                          size: 16.sp,
+                          color: Colors.grey,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            }),
+          ),
         ],
       ),
       actions: [
@@ -166,8 +182,7 @@ class SocialView extends GetView<SocialController> {
                 controller.currentTab.value == 1
                     ? 'No venues nearby'
                     : 'No venues found',
-                style:
-                TextStyle(color: Colors.grey, fontSize: 14.sp),
+                style: TextStyle(color: Colors.grey, fontSize: 14.sp),
               ),
             ],
           ),
@@ -183,8 +198,8 @@ class SocialView extends GetView<SocialController> {
           }
         },
         child: ListView.separated(
-          padding:
-          EdgeInsets.only(left: 16.w, right: 16.w, top: 12.h, bottom: 100.h),
+          padding: EdgeInsets.only(
+              left: 16.w, right: 16.w, top: 12.h, bottom: 100.h),
           itemCount: list.length,
           separatorBuilder: (_, __) => SizedBox(height: 12.h),
           itemBuilder: (context, index) =>
@@ -255,14 +270,11 @@ class _SocialCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-
             // ── LEFT: Info Column ──────────────────────────────────
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-
-                  // Venue Name
                   Text(
                     social.name,
                     maxLines: 1,
@@ -274,56 +286,55 @@ class _SocialCard extends StatelessWidget {
                     ),
                   ),
                   SizedBox(height: 4.h),
-
-                  // Description
                   Text(
                     social.description,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12.sp, color: Colors.black54),
+                    style:
+                    TextStyle(fontSize: 12.sp, color: Colors.black54),
                   ),
                   SizedBox(height: 6.h),
-
-                  // Timings + Distance
                   Row(
                     children: [
-                      Icon(Icons.access_time, size: 12.sp, color: Colors.black45),
+                      Icon(Icons.access_time,
+                          size: 12.sp, color: Colors.black45),
                       SizedBox(width: 4.w),
                       Text(
                         social.timings,
-                        style: TextStyle(fontSize: 10.sp, color: Colors.black45),
+                        style: TextStyle(
+                            fontSize: 10.sp, color: Colors.black45),
                       ),
                       if (social.distanceKm != null) ...[
                         SizedBox(width: 8.w),
-                        Icon(Icons.near_me, size: 12.sp, color: Colors.black45),
+                        Icon(Icons.near_me,
+                            size: 12.sp, color: Colors.black45),
                         SizedBox(width: 2.w),
                         Text(
                           social.formattedDistance,
-                          style: TextStyle(fontSize: 11.sp, color: Colors.black45),
+                          style: TextStyle(
+                              fontSize: 11.sp, color: Colors.black45),
                         ),
                       ],
                     ],
                   ),
                   SizedBox(height: 8.h),
-
-                  // Vibe chips
                   if (social.vibe.isNotEmpty)
                     Wrap(
                       spacing: 6.w,
                       runSpacing: 4.h,
-                      children: social.vibe.map((v) => _VibeChip(label: v)).toList(),
+                      children: social.vibe
+                          .map((v) => _VibeChip(label: v))
+                          .toList(),
                     ),
-
                   SizedBox(height: 8.h),
-
-                  // Amenities
                   Text(
                     social.amenities.isEmpty
                         ? 'No amenities listed'
                         : social.amenities.join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11.sp, color: Colors.black45),
+                    style:
+                    TextStyle(fontSize: 11.sp, color: Colors.black45),
                   ),
                 ],
               ),
@@ -336,7 +347,6 @@ class _SocialCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-
                 // Cover Image
                 Obx(() {
                   final url = controller.socialCoverUrls[social.id] ?? '';
@@ -356,43 +366,87 @@ class _SocialCard extends StatelessWidget {
 
                 SizedBox(height: 10.h),
 
-                // Check-In / Check-Out Button
-                Obx(() {
-                  final isCheckedIn = controller.isCheckedInTo(social.id);
-                  final isLoading = controller.isCheckingIn.value;
-                  return GestureDetector(
-                    onTap: isLoading ? null : () => controller.handleCheckIn(social.id),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      width: 80.w,
-                      padding: EdgeInsets.symmetric(vertical: 7.h),
-                      decoration: BoxDecoration(
-                        color: isCheckedIn ? Colors.green : Colors.black,
-                        borderRadius: BorderRadius.circular(10.r),
-                      ),
-                      child: isLoading
-                          ? Center(
-                        child: SizedBox(
-                          width: 14.w,
-                          height: 14.w,
-                          child: const CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        ),
-                      )
-                          : Text(
-                        isCheckedIn ? 'Check-Out' : 'Check-In',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 11.sp,
-                          fontWeight: FontWeight.bold,
-                        ),
+                // ✅ FIX: Per-venue check-in button — only THIS card's
+                // button shows a loader, others stay interactive
+                // Obx(() {
+                //   final isCheckedIn =
+                //   controller.isCheckedInTo(social.id);
+                //
+                //   // ✅ Only show loader for THIS venue, not all venues
+                //   final isThisLoading =
+                //   controller.isVenueLoading(social.id);
+                //
+                //   return GestureDetector(
+                //     onTap: isThisLoading
+                //         ? null
+                //         : () async {
+                //       final result = await controller
+                //           .handleCheckIn(social.id);
+                //       if (result && context.mounted) {
+                //         showDialog(
+                //           context: context,
+                //           barrierDismissible: false,
+                //           builder: (context) =>
+                //           const PremiumDialog(),
+                //         );
+                //       }
+                //     },
+                //     child: AnimatedContainer(
+                //       duration: const Duration(milliseconds: 200),
+                //       width: 80.w,
+                //       padding: EdgeInsets.symmetric(vertical: 7.h),
+                //       decoration: BoxDecoration(
+                //         color: isCheckedIn ? Colors.green : Colors.black,
+                //         borderRadius: BorderRadius.circular(10.r),
+                //       ),
+                //       child: isThisLoading
+                //           ? Center(
+                //         child: SizedBox(
+                //           width: 14.w,
+                //           height: 14.w,
+                //           child: const CircularProgressIndicator(
+                //             strokeWidth: 2,
+                //             color: Colors.white,
+                //           ),
+                //         ),
+                //       )
+                //           : Text(
+                //         isCheckedIn ? 'Check-Out' : 'Check-In',
+                //         textAlign: TextAlign.center,
+                //         style: TextStyle(
+                //           color: Colors.white,
+                //           fontSize: 11.sp,
+                //           fontWeight: FontWeight.bold,
+                //         ),
+                //       ),
+                //     ),
+                //   );
+                // }),
+                GestureDetector(
+                  onTap: () {
+                    controller.fetchSocialById(social.id);
+                    controller.fetchActiveUsers(social.id);
+                    Get.toNamed(Routes.social, arguments: social);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    width: 80.w,
+                    padding: EdgeInsets.symmetric(vertical: 7.h),
+                    decoration: BoxDecoration(
+                      color: Colors.black,
+                      borderRadius: BorderRadius.circular(10.r),
+                    ),
+                    child: Text(
+                      'View',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 11.sp,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                  );
-                }),
+                  ),
+                )
               ],
             ),
           ],

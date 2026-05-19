@@ -19,7 +19,7 @@ class OtpController extends GetxController {
   var seconds = 59.obs;
   var isOtpComplete = false.obs;
   var isLoading = false.obs;
-  var isResending = false.obs; // separate loader for resend
+  var isResending = false.obs;
   var errorMessage = ''.obs;
 
   Timer? _timer;
@@ -69,7 +69,7 @@ class OtpController extends GetxController {
     final phone = args['phone'] as String? ?? '';
     final newUser = args['is_new_user'] as bool? ?? false;
 
-    isNewUser.value = newUser; // ✅ IMPORTANT
+    isNewUser.value = newUser;
 
     if (displayNumber != mobileNumber.value) {
       mobileNumber.value = displayNumber;
@@ -81,23 +81,6 @@ class OtpController extends GetxController {
       rawPhone.value = phone;
     }
   }
-  // void _readArgs() {
-  //   final args = Get.arguments;
-  //   if (args == null) return;
-  //
-  //   final displayNumber = args['mobile'] as String? ?? '';
-  //   final phone = args['phone'] as String? ?? '';
-  //
-  //   if (displayNumber != mobileNumber.value) {
-  //     mobileNumber.value = displayNumber;
-  //     rawPhone.value = phone;
-  //     clearOtp();
-  //     startTimer();
-  //   } else {
-  //     mobileNumber.value = displayNumber;
-  //     rawPhone.value = phone;
-  //   }
-  // }
 
   void _checkOtpCompletion() {
     isOtpComplete.value = otpControllers.every((c) => c.text.isNotEmpty);
@@ -141,9 +124,8 @@ class OtpController extends GetxController {
     });
   }
 
-  // ── Resend OTP ────────────────────────────────────────────────────────────
+  // ── Resend OTP ────────────────────────────────────────────────
   Future<void> resendOtp() async {
-    // Block if timer is still running or already resending
     if (seconds.value > 0 || isResending.value) return;
 
     isResending.value = true;
@@ -207,20 +189,20 @@ class OtpController extends GetxController {
     if (Platform.isAndroid) {
       final android = await deviceInfo.androidInfo;
       return {
-        'device_id':   android.id,
+        'device_id': android.id,
         'device_type': 'android',
       };
     } else if (Platform.isIOS) {
       final ios = await deviceInfo.iosInfo;
       return {
-        'device_id':   ios.identifierForVendor ?? '',
+        'device_id': ios.identifierForVendor ?? '',
         'device_type': 'ios',
       };
     }
     return {'device_id': '', 'device_type': 'unknown'};
   }
 
-  // ── Submit OTP ────────────────────────────────────────────────────────────
+  // ── Submit OTP ────────────────────────────────────────────────
   Future<void> submitOtp() async {
     final otp = getOtp();
     if (otp.length < 6) {
@@ -234,10 +216,10 @@ class OtpController extends GetxController {
     try {
       final deviceInfo = await _getDeviceInfo();
       final response = await _authProvider.verifyOtp(
-        phone:       rawPhone.value,
-        otp:         otp,
-        deviceId:    deviceInfo['device_id']!,
-        deviceType:  deviceInfo['device_type']!,
+        phone: rawPhone.value,
+        otp: otp,
+        deviceId: deviceInfo['device_id']!,
+        deviceType: deviceInfo['device_type']!,
       );
 
       switch (response.statusCode) {
@@ -257,12 +239,28 @@ class OtpController extends GetxController {
               print("Profile fetched ✅");
               print("USER DATA 👉 ${profileResponse.data}");
 
+              // ── Save userId to AuthService ──────────────────────
+              await AuthService.to.setUserId(
+                profileResponse.data['id']?.toString() ?? '',
+              );
+              print("=== userId set: ${AuthService.to.userId.value} ===");
+
+              // ── Save photo_verified status ──────────────────────
+              // ✅ KEY FIX: read photo_verified from profile response
+              final bool isPhotoVerified =
+                  profileResponse.data['photo_verified'] == true;
+
               // ✅ Always delete old one first, then create fresh
               if (Get.isRegistered<ProfileController>()) {
                 Get.delete<ProfileController>(force: true);
               }
-              final profileController = Get.put(ProfileController(), permanent: true);
+              final profileController =
+              Get.put(ProfileController(), permanent: true);
               profileController.mapFromJson(profileResponse.data);
+
+              // ✅ Set isVerified AFTER mapFromJson so it doesn't get overwritten
+              profileController.isVerified.value = isPhotoVerified;
+              print("=== photo_verified: $isPhotoVerified ===");
 
               UserController.to.setUser(profileResponse.data);
 
@@ -292,15 +290,18 @@ class OtpController extends GetxController {
           break;
 
         case 410:
-          errorMessage.value = 'OTP has expired. Tap Resend to get a new one.';
+          errorMessage.value =
+          'OTP has expired. Tap Resend to get a new one.';
           break;
 
         case 422:
-          errorMessage.value = 'Invalid input. Please check and try again.';
+          errorMessage.value =
+          'Invalid input. Please check and try again.';
           break;
 
         case 429:
-          errorMessage.value = 'Too many attempts. Please wait and try again.';
+          errorMessage.value =
+          'Too many attempts. Please wait and try again.';
           break;
 
         case 500:

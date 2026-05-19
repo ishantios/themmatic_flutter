@@ -20,9 +20,9 @@ class FaceDetectorService {
     if (_interpreter != null) return;
     try {
       _interpreter = await Interpreter.fromAsset('assets/mobilefacenet.tflite');
-      print('✅ Model loaded | shape: ${_interpreter!.getOutputTensor(0).shape}');
+      print('✅ model loaded | shape: ${_interpreter!.getOutputTensor(0).shape}');
     } catch (e) {
-      print('❌ Model load failed: $e');
+      print('❌ model load failed: $e');
     }
   }
 

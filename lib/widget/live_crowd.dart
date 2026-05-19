@@ -3,12 +3,61 @@ import 'package:get/get.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-import '../app/modules/home/controllers/home_controller.dart';
+import '../app/modules/social/controllers/social_controller.dart';
 import '../app/routes/app_pages.dart';
 
-Widget liveCrowdCard(HomeController controller) {
-  return Obx(
-        () => Container(
+Widget liveCrowdCard(String socialId) {
+  final sc = Get.find<SocialController>();
+
+  return Obx(() {
+    final meta = sc.socialMetaMap[socialId];
+    final isLoading = meta == null && sc.isMetaLoading.value;
+
+    // ── Loading State ──────────────────────────────────────────────
+    if (isLoading) {
+      return Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(28.r),
+        ),
+        height: 300.h,
+        child: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    // ── Parse Meta ────────────────────────────────────────────────
+    final liveActivity = meta?['live_activity'] as Map<String, dynamic>? ?? {};
+    final demographics = meta?['demographics'] as Map<String, dynamic>? ?? {};
+    final peakTimes    = meta?['peak_times']   as Map<String, dynamic>? ?? {};
+
+    // Active users — prefer per-venue map, fallback to meta
+    final int totalActive = sc.activeUserMap[socialId]
+        ?? (liveActivity['active_users'] as int? ?? 0);
+
+    // Gender
+    final genderDist = demographics['gender_distribution'] as Map<String, dynamic>? ?? {};
+    final double male   = (genderDist['male']   as num?)?.toDouble() ?? 0;
+    final double female = (genderDist['female'] as num?)?.toDouble() ?? 0;
+    final double other  = (genderDist['other']  as num?)?.toDouble() ?? 0;
+
+    // Age groups
+    final ageGroupsMap = demographics['age_groups'] as Map<String, dynamic>? ?? {};
+    final int age1824 = (ageGroupsMap['18-24'] as num?)?.toInt() ?? 0;
+    final int age2534 = (ageGroupsMap['25-34'] as num?)?.toInt() ?? 0;
+    final int age3544 = (ageGroupsMap['35-44'] as num?)?.toInt() ?? 0;
+    final int age45p  = (ageGroupsMap['45+']   as num?)?.toInt() ?? 0;
+    final int totalInGroups = age1824 + age2534 + age3544 + age45p;
+
+    int pct(int count) =>
+        totalInGroups > 0 ? ((count / totalInGroups) * 100).round() : 0;
+
+    // Peak times
+    final String busiestDay  = peakTimes['busiest_day']  as String? ?? '';
+    final String busiestHour = peakTimes['busiest_hour'] as String? ?? '';
+
+    final bool hasGenderData = (male + female + other) > 0;
+
+    return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(28.r),
@@ -22,7 +71,7 @@ Widget liveCrowdCard(HomeController controller) {
       ),
       child: Column(
         children: [
-          // ── TOP SECTION ───────────────────
+          // ── TOP SECTION ───────────────────────────────────────────
           Container(
             padding: EdgeInsets.all(20.w),
             decoration: BoxDecoration(
@@ -55,7 +104,7 @@ Widget liveCrowdCard(HomeController controller) {
                         SizedBox(width: 4.w),
                         Text("Active ", style: TextStyle(fontSize: 13.sp)),
                         Text(
-                          "${controller.activeUsers.value}",
+                          "$totalActive",
                           style: TextStyle(
                             fontSize: 14.sp,
                             fontWeight: FontWeight.w700,
@@ -73,9 +122,10 @@ Widget liveCrowdCard(HomeController controller) {
                 Row(
                   children: [
                     Container(
-                      padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
+                      padding: EdgeInsets.symmetric(
+                          horizontal: 4.w, vertical: 2.h),
                       decoration: BoxDecoration(
-                        color: const Color(0XFF7A9B63),
+                        color: const Color(0xFF7A9B63),
                         borderRadius: BorderRadius.circular(12.r),
                       ),
                       child: Row(
@@ -85,61 +135,75 @@ Widget liveCrowdCard(HomeController controller) {
                           Text(
                             "LIVE",
                             style: TextStyle(
-                              fontSize: 8.sp,
-                              color: Colors.white,
-                            ),
+                                fontSize: 8.sp, color: Colors.white),
                           ),
                         ],
                       ),
                     ),
                     SizedBox(width: 8.w),
                     Text(
-                      "Updated 2 min ago",
-                      style: TextStyle(fontSize: 8.sp, color: Colors.grey.shade500),
+                      busiestDay.isNotEmpty
+                          ? 'Busiest: $busiestDay'
+                          '${busiestHour.isNotEmpty ? " at $busiestHour" : ""}'
+                          : 'Updated live',
+                      style: TextStyle(
+                          fontSize: 8.sp, color: Colors.grey.shade500),
                     ),
                   ],
                 ),
 
                 SizedBox(height: 4.h),
 
-                // Charts
+                // Charts Row
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Donut Chart
+                    // ── Donut Chart ──────────────────────────────
                     Expanded(
                       flex: 5,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text("Gender Distribution", style: TextStyle(fontSize: 13.sp)),
+                          Text("Gender Distribution",
+                              style: TextStyle(fontSize: 13.sp)),
                           SizedBox(height: 10.h),
-
-                          /// Pie Chart (no Stack, no Positioned labels)
                           SizedBox(
                             height: 120.h,
-                            child: PieChart(
+                            child: hasGenderData
+                                ? PieChart(
                               PieChartData(
                                 centerSpaceRadius: 32.r,
                                 sectionsSpace: 0.r,
                                 startDegreeOffset: 250,
                                 sections: [
-                                  _section(45, const Color(0xFFEBBAB5)),
-                                  _section(8, const Color(0xFFA6ADCF)),
-                                  _section(47, const Color(0xFF98C1C9)),
+                                  _section(female,
+                                      const Color(0xFFEBBAB5)),
+                                  _section(
+                                      other, const Color(0xFFA6ADCF)),
+                                  _section(
+                                      male, const Color(0xFF98C1C9)),
                                 ],
+                              ),
+                            )
+                                : Center(
+                              child: Text(
+                                'No data',
+                                style: TextStyle(
+                                    fontSize: 11.sp,
+                                    color: Colors.black38),
                               ),
                             ),
                           ),
-
-                          /// ── Dot Legend ──────────────────────────
                           SizedBox(height: 8.h),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                             children: [
-                              _legendDot(const Color(0xFF98C1C9), "Male "),
-                              _legendDot(const Color(0xFFEBBAB5), "Female "),
-                              _legendDot(const Color(0xFFA6ADCF), "Other"),
+                              _legendDot(
+                                  const Color(0xFF98C1C9), "Male"),
+                              _legendDot(
+                                  const Color(0xFFEBBAB5), "Female"),
+                              _legendDot(
+                                  const Color(0xFFA6ADCF), "Other"),
                             ],
                           ),
                         ],
@@ -148,19 +212,47 @@ Widget liveCrowdCard(HomeController controller) {
 
                     SizedBox(width: 4.w),
 
-                    // Age Bars
+                    // ── Age Bars ─────────────────────────────────
                     Expanded(
                       flex: 4,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text("Age Groups", style: TextStyle(fontSize: 13.sp)),
+                          Text("Age Groups",
+                              style: TextStyle(fontSize: 13.sp)),
                           SizedBox(height: 12.h),
-                          _ageBar("18-24", "35%", "35", const Color(0xFF5D8289)),
-                          SizedBox(height: 8.h),
-                          _ageBar("25-30", "45%", "45", const Color(0xFF5D7B87)),
-                          SizedBox(height: 8.h),
-                          _ageBar("31-40", "20%", "20", const Color(0xFF6C7396)),
+                          totalInGroups == 0
+                              ? Text('No data',
+                              style: TextStyle(
+                                  fontSize: 11.sp,
+                                  color: Colors.black38))
+                              : Column(
+                            children: [
+                              _ageBar(
+                                  "18-24",
+                                  "${pct(age1824)}%",
+                                  "$age1824",
+                                  const Color(0xFF5D8289)),
+                              SizedBox(height: 8.h),
+                              _ageBar(
+                                  "25-34",
+                                  "${pct(age2534)}%",
+                                  "$age2534",
+                                  const Color(0xFF5D7B87)),
+                              SizedBox(height: 8.h),
+                              _ageBar(
+                                  "35-44",
+                                  "${pct(age3544)}%",
+                                  "$age3544",
+                                  const Color(0xFF6C7396)),
+                              SizedBox(height: 8.h),
+                              _ageBar(
+                                  "45+",
+                                  "${pct(age45p)}%",
+                                  "$age45p",
+                                  const Color(0xFF8E7B9E)),
+                            ],
+                          ),
                         ],
                       ),
                     ),
@@ -170,18 +262,26 @@ Widget liveCrowdCard(HomeController controller) {
             ),
           ),
 
-          // ── BOTTOM SECTION ──────────────────
+          // ── BOTTOM SECTION ────────────────────────────────────────
           Padding(
             padding: EdgeInsets.all(20.w),
             child: Column(
               children: [
-                _insightRow("🔥", "High activity right now", null, Colors.orange),
+                _insightRow("🔥", "High activity right now", null,
+                    Colors.orange),
                 SizedBox(height: 4.h),
-                _insightRow("⭕", "Best time to visit: ", "9-11PM", const Color(0xFF00D193)),
+                _insightRow(
+                    "⭕",
+                    "Best time to visit: ",
+                    busiestHour.isNotEmpty ? busiestHour : "9-11PM",
+                    const Color(0xFF00D193)),
                 SizedBox(height: 4.h),
-                _insightRow("👥", "Crowd level: Medium", null, Colors.black87),
+                _insightRow(
+                    "👥",
+                    "Crowd level: ${totalActive > 50 ? 'High' : totalActive > 20 ? 'Medium' : 'Low'}",
+                    null,
+                    Colors.black87),
                 SizedBox(height: 30.h),
-
                 SizedBox(
                   width: double.infinity,
                   height: 48.h,
@@ -193,7 +293,18 @@ Widget liveCrowdCard(HomeController controller) {
                       ),
                       elevation: 0,
                     ),
-                    onPressed: () => Get.toNamed(Routes.homeState),
+                    // ── FIXED: sc.socials + Routes.social ──
+                    // onPressed: () => Get.toNamed(Routes.discover),
+                    onPressed: () {
+                      final socialModel = sc.socials
+                          .firstWhereOrNull((s) => s.id == socialId);
+                      if (socialModel != null) {
+                        Get.toNamed(
+                          Routes.social,
+                          arguments: socialModel,
+                        );
+                      }
+                    },
                     child: Text(
                       "View More Stats",
                       style: TextStyle(
@@ -209,13 +320,12 @@ Widget liveCrowdCard(HomeController controller) {
           ),
         ],
       ),
-    ),
-  );
+    );
+  });
 }
 
-// ── Helpers ─────────────────────────────────────
+// ── Helpers ──────────────────────────────────────────────────────────────────
 
-/// Dot Legend Item
 Widget _legendDot(Color color, String label) {
   return Row(
     mainAxisSize: MainAxisSize.min,
@@ -223,10 +333,7 @@ Widget _legendDot(Color color, String label) {
       Container(
         width: 8.w,
         height: 8.h,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-        ),
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       ),
       SizedBox(width: 4.w),
       Text(
@@ -246,7 +353,7 @@ PieChartSectionData _section(double val, Color col) {
     value: val,
     color: col,
     radius: 30.r,
-    title: "${val.toInt()}",
+    title: val > 0 ? "${val.toInt()}" : '',
     titleStyle: TextStyle(
       fontSize: 12.sp,
       fontWeight: FontWeight.bold,
@@ -284,8 +391,12 @@ Widget _ageBar(String label, String percent, String count, Color color) {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                Text(percent, style: TextStyle(fontSize: 8.sp, fontWeight: FontWeight.bold)),
-                Text(count, style: TextStyle(fontSize: 8.sp, fontWeight: FontWeight.bold)),
+                Text(percent,
+                    style: TextStyle(
+                        fontSize: 8.sp, fontWeight: FontWeight.bold)),
+                Text(count,
+                    style: TextStyle(
+                        fontSize: 8.sp, fontWeight: FontWeight.bold)),
               ],
             ),
           ),
@@ -295,26 +406,22 @@ Widget _ageBar(String label, String percent, String count, Color color) {
   );
 }
 
-Widget _insightRow(String emoji, String text, String? highlight, Color color) {
+Widget _insightRow(
+    String emoji, String text, String? highlight, Color color) {
   return Row(
     children: [
       Text(emoji, style: TextStyle(fontSize: 14.sp)),
       SizedBox(width: 4.w),
       RichText(
         text: TextSpan(
-          style: TextStyle(
-            color: Colors.black,
-            fontSize: 14.sp,
-          ),
+          style: TextStyle(color: Colors.black, fontSize: 14.sp),
           children: [
             TextSpan(text: text),
             if (highlight != null)
               TextSpan(
                 text: highlight,
                 style: TextStyle(
-                  color: color,
-                  fontWeight: FontWeight.bold,
-                ),
+                    color: color, fontWeight: FontWeight.bold),
               ),
           ],
         ),
