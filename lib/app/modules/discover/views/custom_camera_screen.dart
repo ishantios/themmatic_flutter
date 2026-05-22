@@ -81,26 +81,45 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
       duration: const Duration(milliseconds: 120),
     );
     _captureScaleAnim = Tween<double>(begin: 1.0, end: 0.88).animate(
-      CurvedAnimation(parent: _captureAnimController, curve: Curves.easeInOut),
+      CurvedAnimation(
+          parent: _captureAnimController, curve: Curves.easeInOut),
     );
   }
 
   @override
   void dispose() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    _cameraController.dispose();
-    _captureAnimController.dispose();
     _recordingTimer?.cancel();
+    _captureAnimController.dispose();
+    // ✅ FIX: Safely dispose camera with a small delay to let buffers flush
+    _safeDisposeCamera();
     super.dispose();
   }
 
+  Future<void> _safeDisposeCamera() async {
+    try {
+      if (_isCameraReady) {
+        if (_isRecording) {
+          await _cameraController.stopVideoRecording();
+        }
+        await _cameraController.dispose();
+      }
+    } catch (e) {
+      debugPrint('Camera dispose error (safe): $e');
+    }
+  }
+
   Future<void> _initCamera(int index) async {
-    if (_isCameraReady) await _cameraController.dispose();
-    setState(() => _isCameraReady = false);
+    if (_isCameraReady) {
+      try {
+        await _cameraController.dispose();
+      } catch (_) {}
+    }
+    if (mounted) setState(() => _isCameraReady = false);
 
     final controller = CameraController(
       widget.cameras[index],
-      ResolutionPreset.medium, // ✅ medium keeps file size manageable
+      ResolutionPreset.medium,
       enableAudio: true,
       imageFormatGroup: ImageFormatGroup.jpeg,
     );
@@ -146,8 +165,7 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
       final XFile photo = await _cameraController.takePicture();
       if (!mounted) return;
       await Get.to(
-            () => StoryPreviewScreen(
-            mediaFile: File(photo.path), isVideo: false),
+            () => StoryPreviewScreen(mediaFile: File(photo.path), isVideo: false),
         transition: Transition.fadeIn,
       );
     } catch (e) {
@@ -163,10 +181,9 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
         _isRecording = true;
         _recordingSeconds = 0;
       });
-      _recordingTimer =
-          Timer.periodic(const Duration(seconds: 1), (_) {
-            if (mounted) setState(() => _recordingSeconds++);
-          });
+      _recordingTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() => _recordingSeconds++);
+      });
     } catch (e) {
       debugPrint('Start recording error: $e');
     }
@@ -175,7 +192,6 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
   Future<void> _stopRecording() async {
     if (!_isRecording) return;
 
-    // ✅ Guard: must record at least _minRecordSeconds
     if (_recordingSeconds < _minRecordSeconds) {
       Get.snackbar(
         'Too Short',
@@ -191,16 +207,15 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
     _recordingTimer?.cancel();
     try {
       final XFile video = await _cameraController.stopVideoRecording();
-      setState(() => _isRecording = false);
+      if (mounted) setState(() => _isRecording = false);
       if (!mounted) return;
       await Get.to(
-            () => StoryPreviewScreen(
-            mediaFile: File(video.path), isVideo: true),
+            () => StoryPreviewScreen(mediaFile: File(video.path), isVideo: true),
         transition: Transition.fadeIn,
       );
     } catch (e) {
       debugPrint('Stop recording error: $e');
-      setState(() => _isRecording = false);
+      if (mounted) setState(() => _isRecording = false);
     }
   }
 
@@ -217,7 +232,7 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // ── Camera preview ───────────────────────────────────────
+          // ── Camera preview ────────────────────────────────────────────────
           if (_isCameraReady)
             ClipRect(
               child: OverflowBox(
@@ -236,21 +251,20 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
             const Center(
                 child: CircularProgressIndicator(color: Colors.white)),
 
-          // ── Top bar ──────────────────────────────────────────────
+          // ── Top bar ───────────────────────────────────────────────────────
           Positioned(
             top: 0,
             left: 0,
             right: 0,
             child: SafeArea(
               child: Padding(
-                padding: EdgeInsets.symmetric(
-                    horizontal: 16.w, vertical: 10.h),
+                padding:
+                EdgeInsets.symmetric(horizontal: 16.w, vertical: 10.h),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     _TopIconButton(
-                        icon: Icons.close_rounded,
-                        onTap: () => Get.back()),
+                        icon: Icons.close_rounded, onTap: () => Get.back()),
                     if (_isRecording)
                       Container(
                         padding: EdgeInsets.symmetric(
@@ -266,8 +280,7 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
                               width: 7.w,
                               height: 7.w,
                               decoration: const BoxDecoration(
-                                  color: Colors.white,
-                                  shape: BoxShape.circle),
+                                  color: Colors.white, shape: BoxShape.circle),
                             ),
                             SizedBox(width: 5.w),
                             Text(
@@ -280,15 +293,14 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
                           ],
                         ),
                       ),
-                    _TopIconButton(
-                        icon: _flashIcon, onTap: _toggleFlash),
+                    _TopIconButton(icon: _flashIcon, onTap: _toggleFlash),
                   ],
                 ),
               ),
             ),
           ),
 
-          // ── Bottom controls ──────────────────────────────────────
+          // ── Bottom controls ───────────────────────────────────────────────
           Positioned(
             bottom: 0,
             left: 0,
@@ -300,23 +312,21 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // ── Min-duration hint ──────────────────────────
-                    if (_isVideoMode && _isRecording &&
+                    if (_isVideoMode &&
+                        _isRecording &&
                         _recordingSeconds < _minRecordSeconds)
                       Padding(
                         padding: EdgeInsets.only(bottom: 8.h),
                         child: Text(
                           'Hold for at least $_minRecordSeconds seconds...',
-                          style: TextStyle(
-                              color: Colors.white70, fontSize: 12.sp),
+                          style:
+                          TextStyle(color: Colors.white70, fontSize: 12.sp),
                         ),
                       ),
-
                     Padding(
                       padding: EdgeInsets.symmetric(horizontal: 40.w),
                       child: Row(
-                        mainAxisAlignment:
-                        MainAxisAlignment.spaceBetween,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           SizedBox(width: 48.w),
@@ -377,7 +387,7 @@ class _StoryPreviewScreenState extends State<StoryPreviewScreen> {
   bool _isUploading = false;
   String _uploadStatus = 'Preparing...';
 
-  // ── Video state ──────────────────────────────────────────────────────────
+  // ── Video state ───────────────────────────────────────────────────────────
   VideoPlayerController? _videoController;
   bool _isMuted = false;
   bool _isVideoInitialized = false;
@@ -480,12 +490,12 @@ class _StoryPreviewScreenState extends State<StoryPreviewScreen> {
 
     File uploadFile = _currentFile;
 
-    // ── Step 1: Compress video ─────────────────────────────────────────────
+    // ── Step 1: Compress video ────────────────────────────────────────────
     if (widget.isVideo) {
       try {
         final MediaInfo? info = await VideoCompress.compressVideo(
           _currentFile.path,
-          quality: VideoQuality.LowQuality, // ~1–2 MB for short clips
+          quality: VideoQuality.LowQuality,
           deleteOrigin: false,
           includeAudio: true,
         );
@@ -500,32 +510,27 @@ class _StoryPreviewScreenState extends State<StoryPreviewScreen> {
         }
       } catch (e) {
         debugPrint('Compression error — using original: $e');
-        // fallback to original, still attempt upload
       }
 
-      if (mounted) {
-        setState(() => _uploadStatus = 'Uploading story...');
-      }
+      if (mounted) setState(() => _uploadStatus = 'Uploading story...');
     }
 
-    // ── Step 2: Upload ─────────────────────────────────────────────────────
+    // ── Step 2: Upload ────────────────────────────────────────────────────
     try {
       final token = AuthService.to.token.value;
       final uri = Uri.parse('https://api.tapclub.in/api/stories/upload');
 
-      final ext = p
-          .extension(uploadFile.path)
-          .toLowerCase()
-          .replaceAll('.', '');
+      final ext =
+      p.extension(uploadFile.path).toLowerCase().replaceAll('.', '');
 
       final mimeType = switch (ext) {
-        'mp4'           => MediaType('video', 'mp4'),
-        'mov'           => MediaType('video', 'quicktime'),
-        'webm'          => MediaType('video', 'webm'),
+        'mp4' => MediaType('video', 'mp4'),
+        'mov' => MediaType('video', 'quicktime'),
+        'webm' => MediaType('video', 'webm'),
         'jpg' || 'jpeg' => MediaType('image', 'jpeg'),
-        'png'           => MediaType('image', 'png'),
-        'webp'          => MediaType('image', 'webp'),
-        _               => MediaType('application', 'octet-stream'),
+        'png' => MediaType('image', 'png'),
+        'webp' => MediaType('image', 'webp'),
+        _ => MediaType('application', 'octet-stream'),
       };
 
       debugPrint('=== Uploading ext: $ext | mime: $mimeType ===');
@@ -545,9 +550,8 @@ class _StoryPreviewScreenState extends State<StoryPreviewScreen> {
 
       final client = http.Client();
       try {
-        final streamed = await client
-            .send(request)
-            .timeout(const Duration(minutes: 3));
+        final streamed =
+        await client.send(request).timeout(const Duration(minutes: 3));
 
         final response = await http.Response.fromStream(streamed);
 
@@ -556,11 +560,23 @@ class _StoryPreviewScreenState extends State<StoryPreviewScreen> {
 
         if (!mounted) return;
 
-        // ✅ Pop both screens before showing snackbar
-        Get.back(); // StoryPreviewScreen
-        Get.back(); // CustomCameraScreen
+        final bool success =
+            response.statusCode == 200 || response.statusCode == 201;
 
-        if (response.statusCode == 200 || response.statusCode == 201) {
+        // ✅ FIX: Pop StoryPreviewScreen first, then wait for camera to
+        // cleanly release its buffers before popping CustomCameraScreen.
+        Get.back(); // pop StoryPreviewScreen
+
+        await Future.delayed(const Duration(milliseconds: 400));
+
+        // Only pop camera screen if it's still in the stack
+        if (Get.currentRoute != '/CustomCameraScreen') {
+          // already gone, skip
+        } else {
+          Get.back(); // pop CustomCameraScreen
+        }
+
+        if (success) {
           Get.snackbar(
             'Uploaded!',
             'Your story has been posted.',
@@ -583,16 +599,18 @@ class _StoryPreviewScreenState extends State<StoryPreviewScreen> {
         }
       } finally {
         client.close();
-        // ✅ Clean up compressed temp file
-        if (widget.isVideo &&
-            uploadFile.path != _currentFile.path) {
+
+        // ✅ FIX: Clean up compressed temp file
+        if (widget.isVideo && uploadFile.path != _currentFile.path) {
           try {
             await uploadFile.delete();
           } catch (_) {}
         }
-        // ✅ Clear VideoCompress cache
+
+        // ✅ FIX: Do NOT await deleteAllCache — kotlin.Unit bug fix
+        // Calling await causes "Unsupported value: kotlin.Unit" crash.
         try {
-          await VideoCompress.deleteAllCache();
+          VideoCompress.deleteAllCache(); // no await intentionally
         } catch (_) {}
       }
     } catch (e, stack) {
@@ -620,18 +638,18 @@ class _StoryPreviewScreenState extends State<StoryPreviewScreen> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // ── Media ────────────────────────────────────────────────
+          // ── Media ─────────────────────────────────────────────────────────
           widget.isVideo ? _buildVideoPlayer() : _buildImagePreview(),
 
-          // ── Top bar ──────────────────────────────────────────────
+          // ── Top bar ───────────────────────────────────────────────────────
           Positioned(
             top: 0,
             left: 0,
             right: 0,
             child: SafeArea(
               child: Padding(
-                padding: EdgeInsets.symmetric(
-                    horizontal: 16.w, vertical: 10.h),
+                padding:
+                EdgeInsets.symmetric(horizontal: 16.w, vertical: 10.h),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -663,7 +681,7 @@ class _StoryPreviewScreenState extends State<StoryPreviewScreen> {
             ),
           ),
 
-          // ── Uploading overlay ────────────────────────────────────
+          // ── Uploading overlay ─────────────────────────────────────────────
           if (_isUploading)
             Container(
               color: Colors.black54,
@@ -671,8 +689,7 @@ class _StoryPreviewScreenState extends State<StoryPreviewScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const CircularProgressIndicator(
-                        color: Colors.white),
+                    const CircularProgressIndicator(color: Colors.white),
                     SizedBox(height: 16.h),
                     Text(
                       _uploadStatus,
@@ -686,7 +703,7 @@ class _StoryPreviewScreenState extends State<StoryPreviewScreen> {
               ),
             ),
 
-          // ── Bottom buttons ───────────────────────────────────────
+          // ── Bottom buttons ────────────────────────────────────────────────
           if (!_isUploading)
             Positioned(
               bottom: 0,
@@ -695,8 +712,8 @@ class _StoryPreviewScreenState extends State<StoryPreviewScreen> {
               child: SafeArea(
                 top: false,
                 child: Padding(
-                  padding: EdgeInsets.symmetric(
-                      horizontal: 24.w, vertical: 20.h),
+                  padding:
+                  EdgeInsets.symmetric(horizontal: 24.w, vertical: 20.h),
                   child: Row(
                     children: [
                       // Retake
@@ -727,8 +744,7 @@ class _StoryPreviewScreenState extends State<StoryPreviewScreen> {
                             borderRadius: BorderRadius.circular(30.r),
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(0xFF2F5D62)
-                                    .withOpacity(0.45),
+                                color: const Color(0xFF2F5D62).withOpacity(0.45),
                                 blurRadius: 16,
                                 offset: const Offset(0, 6),
                               ),
@@ -823,8 +839,7 @@ class _StoryPreviewScreenState extends State<StoryPreviewScreen> {
               duration: const Duration(milliseconds: 200),
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 20.w),
-                child: _VideoProgressBar(
-                    controller: _videoController!),
+                child: _VideoProgressBar(controller: _videoController!),
               ),
             ),
           ),
@@ -902,22 +917,18 @@ class _VideoProgressBarState extends State<_VideoProgressBar> {
         SliderTheme(
           data: SliderThemeData(
             trackHeight: 3.h,
-            thumbShape:
-            RoundSliderThumbShape(enabledThumbRadius: 7.r),
-            overlayShape:
-            RoundSliderOverlayShape(overlayRadius: 14.r),
+            thumbShape: RoundSliderThumbShape(enabledThumbRadius: 7.r),
+            overlayShape: RoundSliderOverlayShape(overlayRadius: 14.r),
             activeTrackColor: const Color(0xFF2F5D62),
             inactiveTrackColor: Colors.white30,
             thumbColor: Colors.white,
-            overlayColor:
-            const Color(0xFF2F5D62).withOpacity(0.3),
+            overlayColor: const Color(0xFF2F5D62).withOpacity(0.3),
           ),
           child: Slider(
             value: progress.toDouble(),
             onChanged: (val) {
               final newPos = Duration(
-                  milliseconds:
-                  (val * total.inMilliseconds).toInt());
+                  milliseconds: (val * total.inMilliseconds).toInt());
               widget.controller.seekTo(newPos);
             },
             onChangeStart: (_) => widget.controller.pause(),
@@ -937,8 +948,7 @@ class _TopIconButton extends StatelessWidget {
   final VoidCallback onTap;
   final double? size;
 
-  const _TopIconButton(
-      {required this.icon, required this.onTap, this.size});
+  const _TopIconButton({required this.icon, required this.onTap, this.size});
 
   @override
   Widget build(BuildContext context) {
@@ -980,10 +990,8 @@ class _CaptureButton extends StatelessWidget {
       onTap: isVideoMode
           ? (isRecording ? onStopRecord : onStartRecord)
           : onTapPhoto,
-      onLongPressStart:
-      isVideoMode ? (_) => onStartRecord() : null,
-      onLongPressEnd:
-      isVideoMode ? (_) => onStopRecord() : null,
+      onLongPressStart: isVideoMode ? (_) => onStartRecord() : null,
+      onLongPressEnd: isVideoMode ? (_) => onStopRecord() : null,
       child: ScaleTransition(
         scale: scaleAnim,
         child: Stack(
@@ -994,8 +1002,7 @@ class _CaptureButton extends StatelessWidget {
               height: 80.w,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border:
-                Border.all(color: Colors.white, width: 4.w),
+                border: Border.all(color: Colors.white, width: 4.w),
               ),
             ),
             AnimatedContainer(
@@ -1004,12 +1011,10 @@ class _CaptureButton extends StatelessWidget {
               height: isRecording ? 34.w : 62.w,
               decoration: BoxDecoration(
                 color: isVideoMode
-                    ? (isRecording
-                    ? Colors.red
-                    : Colors.red.shade400)
+                    ? (isRecording ? Colors.red : Colors.red.shade400)
                     : Colors.white,
-                borderRadius: BorderRadius.circular(
-                    isRecording ? 8.r : 31.r),
+                borderRadius:
+                BorderRadius.circular(isRecording ? 8.r : 31.r),
               ),
             ),
           ],
@@ -1023,8 +1028,7 @@ class _ModeToggle extends StatelessWidget {
   final bool isVideoMode;
   final ValueChanged<bool> onChanged;
 
-  const _ModeToggle(
-      {required this.isVideoMode, required this.onChanged});
+  const _ModeToggle({required this.isVideoMode, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
@@ -1051,9 +1055,7 @@ class _ModeLabel extends StatelessWidget {
   final VoidCallback onTap;
 
   const _ModeLabel(
-      {required this.label,
-        required this.selected,
-        required this.onTap});
+      {required this.label, required this.selected, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -1063,8 +1065,7 @@ class _ModeLabel extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         style: TextStyle(
           fontSize: selected ? 16.sp : 14.sp,
-          fontWeight:
-          selected ? FontWeight.w700 : FontWeight.w400,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
           color: selected ? Colors.white : Colors.white54,
           letterSpacing: 0.5,
         ),

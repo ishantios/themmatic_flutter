@@ -89,7 +89,7 @@ class _SocialDetailViewState extends State<SocialDetailView> {
                       top: 16.h + MediaQuery.of(context).padding.top,
                       left: 16.w,
                       child: GestureDetector(
-                        onTap: () => Get.back(),
+                        onTap: () => Get.toNamed(Routes.BottomNavView),
                         child: Container(
                           height: 32.h,
                           width: 32.w,

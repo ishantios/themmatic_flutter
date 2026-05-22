@@ -121,7 +121,7 @@ TFL_CAPI_EXPORT extern const char* TfLiteVersion(void);
 /// files that is supported by the (potentially dynamically loaded)
 /// TensorFlow Lite Runtime.
 ///
-/// model files using schema versions different to this may not be supported by
+/// Model files using schema versions different to this may not be supported by
 /// the current version of the TF Lite Runtime.
 TFL_CAPI_EXPORT int TfLiteSchemaVersion(void);
 

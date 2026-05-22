@@ -7,9 +7,9 @@ import '../../../../core/constant/styles.dart';
 import '../../../routes/app_pages.dart';
 import '../../home/controllers/home_controller.dart';
 import '../../profile/controllers/profile_controller.dart';
+import '../../social/controllers/social_controller.dart';
 import '../controllers/map_controller.dart';
 import '../../../../Model/saocial_model.dart';
-// RadarSocialModel & RadarFriendModel come from map_controller.dart (same file)
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MapView
@@ -70,15 +70,55 @@ class MapView extends StatelessWidget {
           ],
         ),
         actions: [
-          IconButton(
-            onPressed: () {},
-            icon: Icon(Icons.favorite_border,
-                color: const Color(0XFF303C42), size: 24.sp),
+          Obx(() {
+            final socialController = Get.find<SocialController>();
+            final bool hasCheckedIn =
+                socialController.activeCheckInSocialId.value.isNotEmpty;
+
+            if (!hasCheckedIn) return const SizedBox();
+
+            return GestureDetector(
+              onTap: () async {
+                final socialId = socialController.activeCheckInSocialId.value;
+                if (socialId.isNotEmpty) {
+                  await socialController.doCheckOut(socialId);
+                }
+              },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Image.asset(
+                    "assets/image/check-out.png",
+                    width: 23.w,
+                    height: 23.h,
+                  ),
+                ],
+              ),
+            );
+          }),
+          SizedBox(width: 6.w),
+          GestureDetector(
+            onTap: () {},
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 0.w),
+              child: Icon(
+                Icons.favorite_border,
+                color: const Color(0xFF303C42),
+                size: 25.sp,
+              ),
+            ),
           ),
-          IconButton(
-            onPressed: () {},
-            icon: Icon(Icons.notifications_none,
-                color: const Color(0XFF303C42), size: 24.sp),
+          GestureDetector(
+            onTap: () {},
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4.w),
+              child: Icon(
+                Icons.notifications_none,
+                color: const Color(0xFF303C42),
+                size: 25.sp,
+              ),
+            ),
           ),
           Padding(
             padding: EdgeInsets.only(right: 14.w, left: 4.w),
@@ -103,15 +143,21 @@ class MapView extends StatelessWidget {
       ),
       body: Stack(
         children: [
+          // ── KEY FIX: StatefulWidget GoogleMap — created once, never rebuilt ──
           const _MapWidget(),
+
+          // Filter chip bar on top
           Positioned(
             top: 16.h,
             left: 16.w,
             right: 16.w,
             child: const _FilterChipBar(),
           ),
-          // ── Active people card (single tap on venue marker) ───────────────
+
+          // Active people card (single tap on venue marker)
           const _ActivePeopleCard(),
+
+          // Location FAB
           Positioned(
             right: 16.w,
             bottom: 60.h,
@@ -125,15 +171,33 @@ class MapView extends StatelessWidget {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MAP WIDGET
+// StatefulWidget so GoogleMap is created exactly once.
+// Marker updates go through setState on the inner state — the GoogleMap
+// platform view and tile cache are never torn down.
 // ─────────────────────────────────────────────────────────────────────────────
-class _MapWidget extends StatelessWidget {
+class _MapWidget extends StatefulWidget {
   const _MapWidget();
 
   @override
+  State<_MapWidget> createState() => _MapWidgetState();
+}
+
+class _MapWidgetState extends State<_MapWidget> {
+  late final MapController _c;
+  bool _mapReady = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = Get.find<MapController>();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final c = Get.find<MapController>();
+    // Only gate on position arriving — not on markers or style.
     return Obx(() {
-      final pos = c.currentPosition.value;
+      final pos = _c.currentPosition.value;
+
       if (pos.latitude == 0 && pos.longitude == 0) {
         return Container(
           color: const Color(0xFFF5F0E8),
@@ -142,27 +206,94 @@ class _MapWidget extends StatelessWidget {
           ),
         );
       }
-      return GoogleMap(
-        initialCameraPosition: CameraPosition(target: pos, zoom: 12.5),
-        markers: c.markers,
-        myLocationEnabled: true,
-        myLocationButtonEnabled: false,
-        style: c.mapStyle.value.isEmpty ? null : c.mapStyle.value,
-        zoomControlsEnabled: false,
-        compassEnabled: false,
-        mapToolbarEnabled: false,
-        onMapCreated: (mapCtrl) => c.mapController = mapCtrl,
-        // Dismiss card when user taps blank map area
-        onTap: (_) => c.dismissSelectedSocial(),
-      );
+
+      // Once position is available, hand off to the stable map holder.
+      return _StableGoogleMap(initialPos: pos, controller: _c);
     });
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _StableGoogleMap
+// Created once after position is known. Listens to markers via `ever` so only
+// setState is called — the GoogleMap widget itself never gets rebuilt.
+// ─────────────────────────────────────────────────────────────────────────────
+class _StableGoogleMap extends StatefulWidget {
+  final LatLng initialPos;
+  final MapController controller;
+
+  const _StableGoogleMap({
+    required this.initialPos,
+    required this.controller,
+  });
+
+  @override
+  State<_StableGoogleMap> createState() => _StableGoogleMapState();
+}
+
+class _StableGoogleMapState extends State<_StableGoogleMap> {
+  late Set<Marker> _markers;
+  late final Worker _markerWorker;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Snapshot current markers
+    _markers = Set.of(widget.controller.markers.value);
+
+    // Listen for future marker changes — setState only, no rebuild of GoogleMap
+    _markerWorker = ever<Set<Marker>>(
+      widget.controller.markers,
+          (updated) {
+        if (mounted) {
+          setState(() {
+            _markers = Set.of(updated);
+          });
+        }
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _markerWorker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // This build() is called only when _markers changes via setState —
+    // NOT when any other observable changes. GoogleMap's platform view stays alive.
+    return GoogleMap(
+      initialCameraPosition: CameraPosition(
+        target: widget.initialPos,
+        zoom: 12.5,
+      ),
+      markers: _markers,
+      myLocationEnabled: true,
+      myLocationButtonEnabled: false,
+      // style is NOT passed as prop — applied once in onMapCreated
+      zoomControlsEnabled: false,
+      compassEnabled: false,
+      mapToolbarEnabled: false,
+      onMapCreated: widget.controller.onMapControllerReady,
+      onTap: (_) => widget.controller.dismissSelectedSocial(),
+      // Stop following user when they drag the map manually
+      onCameraMove: (_) {
+        widget.controller.isCameraMovingByGesture = true;
+      },
+      onCameraIdle: () {
+        widget.controller.isCameraMovingByGesture = false;
+      },
+    );
   }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ACTIVE PEOPLE CARD
 // Shows on single tap of a venue marker.
-// Tap the card itself → navigate to detail (same as double tap marker).
+// Tap the card itself → navigate to detail.
 // ─────────────────────────────────────────────────────────────────────────────
 class _ActivePeopleCard extends StatelessWidget {
   const _ActivePeopleCard();
@@ -174,7 +305,6 @@ class _ActivePeopleCard extends StatelessWidget {
     return Obx(() {
       final social = c.selectedSocial.value;
 
-      // Animate in/out
       return AnimatedPositioned(
         duration: const Duration(milliseconds: 280),
         curve: Curves.easeOutCubic,
@@ -184,7 +314,6 @@ class _ActivePeopleCard extends StatelessWidget {
         child: social == null
             ? const SizedBox.shrink()
             : GestureDetector(
-          // Tap card → open detail
           onTap: () {
             c.dismissSelectedSocial();
             final socialModel = SocialModel(
@@ -228,8 +357,7 @@ class _ActivePeopleCard extends StatelessWidget {
                     width: 60.w,
                     height: 60.w,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) =>
-                        _fallbackIcon(),
+                    errorBuilder: (_, __, ___) => _fallbackIcon(),
                   )
                       : _fallbackIcon(),
                 ),
@@ -319,13 +447,11 @@ class _ActivePeopleCard extends StatelessWidget {
 
                 SizedBox(width: 8.w),
 
-                // Right arrow hint
+                // Right arrow + dismiss
                 Column(
                   children: [
-                    Icon(Icons.chevron_right,
-                        size: 22.sp, color: Colors.grey),
+                    Icon(Icons.chevron_right, size: 22.sp, color: Colors.grey),
                     SizedBox(height: 4.h),
-                    // Dismiss X
                     GestureDetector(
                       onTap: c.dismissSelectedSocial,
                       child: Icon(Icons.close,
@@ -553,37 +679,49 @@ class _LocationFab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Get.find<MapController>();
-    return GestureDetector(
-      onTap: () {
-        final pos = c.currentPosition.value;
-        c.mapController?.animateCamera(
-          CameraUpdate.newCameraPosition(
-              CameraPosition(target: pos, zoom: 16)),
-        );
-      },
-      child: Container(
-        width: 44.w,
-        height: 44.w,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.15),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
+    return Obx(() {
+      final isFollowing = c.isFollowingUser.value;
+      return GestureDetector(
+        onTap: () {
+          final pos = c.currentPosition.value;
+          c.isFollowingUser.value = true;
+          c.mapController?.animateCamera(
+            CameraUpdate.newCameraPosition(
+              CameraPosition(target: pos, zoom: 16, tilt: 45),
             ),
-          ],
+          );
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          width: 44.w,
+          height: 44.w,
+          decoration: BoxDecoration(
+            // Highlight when actively following
+            color: isFollowing
+                ? const Color(0xFF6C63FF)
+                : Colors.white,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.15),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Icon(
+            Icons.my_location,
+            size: 22.sp,
+            color: isFollowing ? Colors.white : const Color(0xFF6C63FF),
+          ),
         ),
-        child: Icon(Icons.my_location,
-            size: 22.sp, color: const Color(0xFF6C63FF)),
-      ),
-    );
+      );
+    });
   }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// VENUE CARD  (horizontal)
+// VENUE CARD  (horizontal scroll)
 // ─────────────────────────────────────────────────────────────────────────────
 class _VenueCard extends StatelessWidget {
   const _VenueCard({required this.social});
@@ -658,7 +796,7 @@ class _VenueCard extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// FRIEND CARD  (horizontal)
+// FRIEND CARD  (horizontal scroll)
 // ─────────────────────────────────────────────────────────────────────────────
 class _FriendCard extends StatelessWidget {
   const _FriendCard({required this.friend});
@@ -695,8 +833,7 @@ class _FriendCard extends StatelessWidget {
               shape: BoxShape.circle,
               color: Color(0xFF6C63FF),
             ),
-            child:
-            Icon(Icons.person, size: 28.sp, color: Colors.white),
+            child: Icon(Icons.person, size: 28.sp, color: Colors.white),
           ),
           SizedBox(height: 5.h),
           SizedBox(
@@ -733,7 +870,7 @@ class _FriendCard extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// VENUE LIST TILE  (expanded)
+// VENUE LIST TILE  (expanded panel)
 // ─────────────────────────────────────────────────────────────────────────────
 class _VenueListTile extends StatelessWidget {
   const _VenueListTile({required this.social});
@@ -812,7 +949,7 @@ class _VenueListTile extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// FRIEND LIST TILE  (expanded)
+// FRIEND LIST TILE  (expanded panel)
 // ─────────────────────────────────────────────────────────────────────────────
 class _FriendListTile extends StatelessWidget {
   const _FriendListTile({required this.friend});

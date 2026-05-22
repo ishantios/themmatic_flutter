@@ -84,12 +84,65 @@ class SocialView extends GetView<SocialController> {
         ],
       ),
       actions: [
-        Icon(Icons.favorite_border,
-            color: const Color(0xFF303C42), size: 24.sp),
-        SizedBox(width: 10.w),
-        Icon(Icons.notifications_none,
-            color: const Color(0xFF303C42), size: 24.sp),
-        SizedBox(width: 10.w),
+        Obx(() {
+          final socialController = Get.find<SocialController>();
+
+          // ✅ If user checked-in anywhere
+          final bool hasCheckedIn =
+              socialController.activeCheckInSocialId.value.isNotEmpty;
+
+          // ❌ Hide icon if not checked-in
+          if (!hasCheckedIn) {
+            return const SizedBox();
+          }
+
+          // ✅ Show icon if checked-in
+          return GestureDetector(
+            onTap: () async {
+              final socialId =
+                  socialController.activeCheckInSocialId.value;
+
+              if (socialId.isNotEmpty) {
+                await socialController.doCheckOut(socialId);
+              }
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Image.asset(
+                  "assets/image/check-out.png",
+                  width: 23.w,
+                  height: 23.h,
+                ),
+              ],
+            ),
+          );
+        }),
+        SizedBox(width: 6.w),
+        GestureDetector(
+          onTap: () {},
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 0.w),
+            child: Icon(
+              Icons.favorite_border,
+              color: const Color(0xFF303C42),
+              size: 25.sp,
+            ),
+          ),
+        ),
+
+        GestureDetector(
+          onTap: () {},
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 4.w),
+            child: Icon(
+              Icons.notifications_none,
+              color: const Color(0xFF303C42),
+              size: 25.sp,
+            ),
+          ),
+        ),
         Padding(
           padding: EdgeInsets.only(right: 14.w, left: 4.w),
           child: GestureDetector(

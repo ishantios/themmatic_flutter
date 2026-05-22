@@ -874,7 +874,7 @@ typedef struct TfLiteContext {
 
   // Retrieves named metadata buffer from the TFLite model.
   // Returns kTfLiteOk if metadata is successfully obtained from the flatbuffer
-  // model: that is, there exists a `metadata` entry with given `name` string.
+  // Model: that is, there exists a `metadata` entry with given `name` string.
   // (see TFLite's schema.fbs).
   // The corresponding `buffer` information is populated in `ptr` & `bytes`.
   // The data from `ptr` is valid for the lifetime of the Interpreter.

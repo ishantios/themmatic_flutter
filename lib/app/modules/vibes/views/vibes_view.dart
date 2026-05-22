@@ -8,6 +8,7 @@ import '../../../../core/constant/styles.dart';
 import '../../../routes/app_pages.dart';
 import '../../profile/controllers/profile_controller.dart';
 import '../../home/controllers/home_controller.dart';
+import '../../social/controllers/social_controller.dart';
 import '../controllers/vibes_controller.dart';
 
 // ─────────────────────────────────────────────
@@ -19,7 +20,7 @@ class VibesView extends GetView<VibesController> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
@@ -71,15 +72,64 @@ class VibesView extends GetView<VibesController> {
           ],
         ),
         actions: [
-          IconButton(
-            onPressed: () {},
-            icon: Icon(Icons.favorite_border,
-                color: const Color(0XFF303C42), size: 24.sp),
+          Obx(() {
+            final socialController = Get.find<SocialController>();
+
+            // ✅ If user checked-in anywhere
+            final bool hasCheckedIn =
+                socialController.activeCheckInSocialId.value.isNotEmpty;
+
+            // ❌ Hide icon if not checked-in
+            if (!hasCheckedIn) {
+              return const SizedBox();
+            }
+
+            // ✅ Show icon if checked-in
+            return GestureDetector(
+              onTap: () async {
+                final socialId =
+                    socialController.activeCheckInSocialId.value;
+
+                if (socialId.isNotEmpty) {
+                  await socialController.doCheckOut(socialId);
+                }
+              },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Image.asset(
+                    "assets/image/check-out.png",
+                    width: 23.w,
+                    height: 23.h,
+                  ),
+                ],
+              ),
+            );
+          }),
+          SizedBox(width: 6.w),
+          GestureDetector(
+            onTap: () {},
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 0.w),
+              child: Icon(
+                Icons.favorite_border,
+                color: const Color(0xFF303C42),
+                size: 25.sp,
+              ),
+            ),
           ),
-          IconButton(
-            onPressed: () {},
-            icon: Icon(Icons.notifications_none,
-                color: const Color(0XFF303C42), size: 24.sp),
+
+          GestureDetector(
+            onTap: () {},
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4.w),
+              child: Icon(
+                Icons.notifications_none,
+                color: const Color(0xFF303C42),
+                size: 25.sp,
+              ),
+            ),
           ),
           Padding(
             padding: EdgeInsets.only(right: 14.w, left: 4.w),
@@ -144,16 +194,26 @@ class VibesView extends GetView<VibesController> {
                     size: 56.sp, color: Colors.grey.shade300),
                 SizedBox(height: 12.h),
                 Text('No stories yet',
-                    style:
-                    TextStyle(color: Colors.grey, fontSize: 15.sp)),
+                    style: TextStyle(color: Colors.grey, fontSize: 15.sp)),
               ],
             ),
           );
         }
 
-        return _StoryBubbleList(
+        // Sabhi stories ko flat list mein convert karo
+        final flatList = <_FlatStory>[];
+        for (int u = 0; u < users.length; u++) {
+          for (int s = 0; s < users[u].stories.length; s++) {
+            flatList.add(_FlatStory(userIndex: u, storyIndex: s));
+          }
+        }
+
+        return _ReelStoryViewer(
           users: users,
+          flatList: flatList,
+          initialPage: 0,
           currentUserId: controller.currentUserId,
+          isEmbedded: true,
         );
       }),
     );
@@ -161,223 +221,118 @@ class VibesView extends GetView<VibesController> {
 }
 
 // ─────────────────────────────────────────────
-//  Horizontal story bubbles
+//  Helper: flat story entry
 // ─────────────────────────────────────────────
-class _StoryBubbleList extends StatelessWidget {
-  final List<ApiUserStories> users;
-  final String currentUserId;
+class _FlatStory {
+  final int userIndex;
+  final int storyIndex;
+  const _FlatStory({required this.userIndex, required this.storyIndex});
+}
 
-  const _StoryBubbleList({
+// ─────────────────────────────────────────────
+//  Reel-style vertical story viewer
+// ─────────────────────────────────────────────
+class _ReelStoryViewer extends StatefulWidget {
+  final List<ApiUserStories> users;
+  final List<_FlatStory> flatList;
+  final int initialPage;
+  final String currentUserId;
+  final bool isEmbedded;
+
+  const _ReelStoryViewer({
     required this.users,
+    required this.flatList,
+    required this.initialPage,
     required this.currentUserId,
+    this.isEmbedded = false,
   });
 
   @override
-  Widget build(BuildContext context) {
-    return ListView.builder(
-      scrollDirection: Axis.horizontal,
-      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 16.h),
-      itemCount: users.length,
-      itemBuilder: (_, i) {
-        final user = users[i];
-        final isMe = user.userId == currentUserId;
+  State<_ReelStoryViewer> createState() => _ReelStoryViewerState();
+}
 
-        return GestureDetector(
-          onTap: () {
-            Navigator.of(context).push(
-              PageRouteBuilder(
-                opaque: false,
-                pageBuilder: (_, __, ___) => _FullScreenStoryViewer(
-                  users: users,
-                  initialUserIndex: i,
-                  currentUserId: currentUserId,
-                ),
-                transitionsBuilder: (_, anim, __, child) =>
-                    FadeTransition(opacity: anim, child: child),
-              ),
-            );
-          },
-          child: Padding(
-            padding: EdgeInsets.only(right: 16.w),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(2.5),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: isMe
-                          ? [
-                        const Color(0xFF9C27B0),
-                        const Color(0xFF43116A),
-                      ]
-                          : [
-                        const Color(0xFF43116A),
-                        const Color(0xFFE040FB),
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.all(2),
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white,
-                    ),
-                    child: CircleAvatar(
-                      radius: 30.r,
-                      backgroundImage: user.profilePic != null &&
-                          user.profilePic!.isNotEmpty
-                          ? NetworkImage(user.profilePic!) as ImageProvider
-                          : const AssetImage(
-                          "assets/image/profile_login.jpg"),
-                    ),
-                  ),
-                ),
-                SizedBox(height: 5.h),
-                SizedBox(
-                  width: 64.w,
-                  child: Text(
-                    isMe ? 'Your Story' : user.name.split(' ').first,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11.sp,
-                      color: isMe
-                          ? const Color(0xFF43116A)
-                          : Colors.black87,
-                      fontWeight:
-                      isMe ? FontWeight.w700 : FontWeight.normal,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+class _ReelStoryViewerState extends State<_ReelStoryViewer> {
+  late PageController _pageController;
+  late int _currentPage;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentPage = widget.initialPage;
+    _pageController = PageController(initialPage: widget.initialPage);
+    if (!widget.isEmbedded) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    if (!widget.isEmbedded) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
+    super.dispose();
+  }
+
+  void _onPageChanged(int page) {
+    setState(() => _currentPage = page);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pageView = PageView.builder(
+      controller: _pageController,
+      scrollDirection: Axis.vertical,
+      itemCount: widget.flatList.length,
+      onPageChanged: _onPageChanged,
+      itemBuilder: (_, index) {
+        final flat = widget.flatList[index];
+        final user = widget.users[flat.userIndex];
+        final story = user.stories[flat.storyIndex];
+
+        return _ReelStoryPage(
+          key: ValueKey('${flat.userIndex}_${flat.storyIndex}'),
+          user: user,
+          story: story,
+          isMyStory: user.userId == widget.currentUserId,
+          showClose: !widget.isEmbedded,
+          onClose: widget.isEmbedded
+              ? () {}
+              : () => Navigator.of(context).pop(),
         );
       },
+    );
+
+    if (widget.isEmbedded) return pageView;
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: pageView,
     );
   }
 }
 
 // ─────────────────────────────────────────────
-//  Full-screen story viewer
+//  Single reel page — NO auto-advance
+//  Story tab pe rukegi jab tak user swipe na kare
 // ─────────────────────────────────────────────
-class _FullScreenStoryViewer extends StatefulWidget {
-  final List<ApiUserStories> users;
-  final int initialUserIndex;
-  final String currentUserId;
+class _ReelStoryPage extends StatelessWidget {
+  final ApiUserStories user;
+  final ApiStory story;
+  final bool isMyStory;
+  final bool showClose;
+  final VoidCallback onClose;
 
-  const _FullScreenStoryViewer({
-    required this.users,
-    required this.initialUserIndex,
-    required this.currentUserId,
+  const _ReelStoryPage({
+    super.key,
+    required this.user,
+    required this.story,
+    required this.isMyStory,
+    required this.onClose,
+    this.showClose = false,
   });
 
-  @override
-  State<_FullScreenStoryViewer> createState() =>
-      _FullScreenStoryViewerState();
-}
-
-class _FullScreenStoryViewerState extends State<_FullScreenStoryViewer>
-    with SingleTickerProviderStateMixin {
-  late int _userIndex;
-  int _storyIndex = 0;
-
-  late AnimationController _progressController;
-  static const Duration _imageDuration = Duration(seconds: 5);
-
-  @override
-  void initState() {
-    super.initState();
-    _userIndex = widget.initialUserIndex;
-
-    _progressController = AnimationController(
-      vsync: this,
-      duration: _imageDuration,
-    )..addStatusListener((status) {
-      if (status == AnimationStatus.completed) _nextStory();
-    });
-
-    _startProgress();
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-  }
-
-  @override
-  void dispose() {
-    _progressController.dispose();
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    super.dispose();
-  }
-
-  ApiUserStories get _currentUser => widget.users[_userIndex];
-  ApiStory get _currentStory => _currentUser.stories[_storyIndex];
-
-  bool get _isMyStory => _currentUser.userId == widget.currentUserId;
-
-  void _startProgress({Duration? duration}) {
-    _progressController.duration = duration ?? _imageDuration;
-    _progressController
-      ..reset()
-      ..forward();
-  }
-
-  void _setVideoDuration(Duration d) {
-    if (mounted) _startProgress(duration: d);
-  }
-
-  void _nextStory() {
-    final stories = _currentUser.stories;
-    if (_storyIndex < stories.length - 1) {
-      setState(() => _storyIndex++);
-      _startProgress();
-    } else {
-      if (_userIndex < widget.users.length - 1) {
-        setState(() {
-          _userIndex++;
-          _storyIndex = 0;
-        });
-        _startProgress();
-      } else {
-        Navigator.of(context).pop();
-      }
-    }
-  }
-
-  void _prevStory() {
-    if (_storyIndex > 0) {
-      setState(() => _storyIndex--);
-      _startProgress();
-    } else if (_userIndex > 0) {
-      setState(() {
-        _userIndex--;
-        _storyIndex = widget.users[_userIndex].stories.length - 1;
-      });
-      _startProgress();
-    }
-  }
-
-  void _onTapDown(TapDownDetails details) {
-    final sw = MediaQuery.of(context).size.width;
-    if (details.globalPosition.dx < sw / 2) {
-      _prevStory();
-    } else {
-      _nextStory();
-    }
-  }
-
-  void _onLongPressStart(LongPressStartDetails _) =>
-      _progressController.stop();
-  void _onLongPressEnd(LongPressEndDetails _) =>
-      _progressController.forward();
-
-  // ── 3-dot bottom sheet menu ──────────────────────────────────
-  void _showOptionsMenu() {
-    _progressController.stop();
-
+  void _showOptionsMenu(BuildContext context) {
     showModalBottomSheet(
       context: context,
       backgroundColor: const Color(0xFF1E1E1E),
@@ -388,7 +343,6 @@ class _FullScreenStoryViewerState extends State<_FullScreenStoryViewer>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // drag handle
             Container(
               margin: EdgeInsets.only(top: 10.h, bottom: 8.h),
               width: 40.w,
@@ -398,7 +352,6 @@ class _FullScreenStoryViewerState extends State<_FullScreenStoryViewer>
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
-            // Delete story
             ListTile(
               leading: const Icon(Icons.delete_outline_rounded,
                   color: Colors.redAccent),
@@ -411,68 +364,47 @@ class _FullScreenStoryViewerState extends State<_FullScreenStoryViewer>
                 ),
               ),
               onTap: () {
-                Navigator.pop(context); // close sheet
-                _confirmDelete();
+                Navigator.pop(context);
+                _confirmDelete(context);
               },
             ),
-            // Cancel
             ListTile(
-              leading:
-              const Icon(Icons.close, color: Colors.white54),
-              title: Text(
-                'Cancel',
-                style: TextStyle(
-                  color: Colors.white54,
-                  fontSize: 15.sp,
-                ),
-              ),
-              onTap: () {
-                Navigator.pop(context); // close sheet
-              },
+              leading: const Icon(Icons.close, color: Colors.white54),
+              title: Text('Cancel',
+                  style: TextStyle(color: Colors.white54, fontSize: 15.sp)),
+              onTap: () => Navigator.pop(context),
             ),
             SizedBox(height: 8.h),
           ],
         ),
       ),
-    ).whenComplete(() {
-      // resume progress when sheet closes (unless delete is in progress)
-      if (mounted && !_progressController.isAnimating) {
-        _progressController.forward();
-      }
-    });
+    );
   }
 
-  // ── Delete confirmation dialog ───────────────────────────────
-  void _confirmDelete() {
+  void _confirmDelete(BuildContext context) {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
         backgroundColor: const Color(0xFF1A1A1A),
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16)),
-        title: Text(
-          'Delete Story?',
-          style: TextStyle(color: Colors.white, fontSize: 16.sp),
-        ),
+        shape:
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('Delete Story?',
+            style: TextStyle(color: Colors.white, fontSize: 16.sp)),
         content: Text(
           'This story will be permanently removed.',
           style: TextStyle(color: Colors.white60, fontSize: 13.sp),
         ),
         actions: [
           TextButton(
-            onPressed: () {
-              Navigator.pop(context); // close dialog
-              _progressController.forward(); // resume
-            },
+            onPressed: () => Navigator.pop(context),
             child: Text('Cancel',
-                style:
-                TextStyle(color: Colors.white60, fontSize: 13.sp)),
+                style: TextStyle(color: Colors.white60, fontSize: 13.sp)),
           ),
           TextButton(
             onPressed: () async {
-              Navigator.pop(context); // close dialog
-              final storyId = _currentStory.storyId;
-              Navigator.of(context).pop(); // close viewer
+              Navigator.pop(context);
+              final storyId = story.storyId;
+              onClose();
               await Get.find<VibesController>().deleteStory(storyId);
             },
             child: Text(
@@ -491,95 +423,57 @@ class _FullScreenStoryViewerState extends State<_FullScreenStoryViewer>
 
   @override
   Widget build(BuildContext context) {
-    final user = _currentUser;
-    final story = _currentStory;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // ── 1. Media ──────────────────────────────────────────
+        _StoryMedia(story: story),
 
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // ── 1. Media ────────────────────────────────────────
-          _StoryMedia(
-            key: ValueKey('${_userIndex}_${_storyIndex}'),
-            story: story,
-            onVideoDuration: _setVideoDuration,
-          ),
-
-          // ── 2. Tap zones (BELOW all UI, above media only) ──
-          // This ensures buttons above are always tappable
-          GestureDetector(
-            onTapDown: _onTapDown,
-            onLongPressStart: _onLongPressStart,
-            onLongPressEnd: _onLongPressEnd,
-            child: const ColoredBox(
-              color: Colors.transparent,
-              child: SizedBox.expand(),
-            ),
-          ),
-
-          // ── 3. Dark gradient top ────────────────────────────
-          Positioned(
-            top: 0, left: 0, right: 0,
-            height: 120,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black.withOpacity(0.55),
-                      Colors.transparent,
-                    ],
-                  ),
+        // ── 2. Top gradient ───────────────────────────────────
+        Positioned(
+          top: 0, left: 0, right: 0,
+          height: 140,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withOpacity(0.55),
+                    Colors.transparent,
+                  ],
                 ),
               ),
             ),
           ),
+        ),
 
-          // ── 4. Dark gradient bottom ─────────────────────────
-          Positioned(
-            bottom: 0, left: 0, right: 0,
-            height: 200,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [
-                      Colors.black.withOpacity(0.75),
-                      Colors.transparent,
-                    ],
-                  ),
+        // ── 3. Bottom gradient ────────────────────────────────
+        Positioned(
+          bottom: 0, left: 0, right: 0,
+          height: 200,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  colors: [
+                    Colors.black.withOpacity(0.75),
+                    Colors.transparent,
+                  ],
                 ),
               ),
             ),
           ),
+        ),
 
-          // ── 5. Progress bars ────────────────────────────────
-          Positioned(
-            top: 48.h, left: 10.w, right: 10.w,
-            child: Row(
-              children: List.generate(user.stories.length, (i) {
-                return Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 2.w),
-                    child: _ProgressBar(
-                      filled: i < _storyIndex,
-                      active: i == _storyIndex,
-                      controller: _progressController,
-                    ),
-                  ),
-                );
-              }),
-            ),
-          ),
-
-          // ── 6. User info + 3-dot button (topmost layer) ────
-          Positioned(
-            top: 58.h, left: 12.w, right: 12.w,
+        // ── 4. User info + optional close + 3-dot ─────────────
+        Positioned(
+          top: 12.h, left: 12.w, right: 12.w,
+          child: SafeArea(
+            bottom: false,
             child: Row(
               children: [
                 CircleAvatar(
@@ -587,8 +481,7 @@ class _FullScreenStoryViewerState extends State<_FullScreenStoryViewer>
                   backgroundImage: user.profilePic != null &&
                       user.profilePic!.isNotEmpty
                       ? NetworkImage(user.profilePic!) as ImageProvider
-                      : const AssetImage(
-                      "assets/image/profile_login.jpg"),
+                      : const AssetImage("assets/image/profile_login.jpg"),
                 ),
                 SizedBox(width: 8.w),
                 Column(
@@ -596,7 +489,7 @@ class _FullScreenStoryViewerState extends State<_FullScreenStoryViewer>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      _isMyStory ? 'Your Story' : user.name,
+                      isMyStory ? 'Your Story' : user.name,
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 13.sp,
@@ -605,60 +498,58 @@ class _FullScreenStoryViewerState extends State<_FullScreenStoryViewer>
                     ),
                     Text(
                       _timeAgo(story.createdAt),
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 11.sp,
-                      ),
+                      style:
+                      TextStyle(color: Colors.white70, fontSize: 11.sp),
                     ),
                   ],
                 ),
                 const Spacer(),
-
-                // ── 3-dot vertical menu (my stories only) ────
-                if (_isMyStory)
+                if (showClose)
                   GestureDetector(
-                    onTap: _showOptionsMenu,
+                    onTap: onClose,
                     behavior: HitTestBehavior.opaque,
                     child: Padding(
                       padding: EdgeInsets.all(8.r),
-                      child: Icon(
-                        Icons.more_vert,
-                        color: Colors.white,
-                        size: 24.sp,
-                      ),
+                      child: Icon(Icons.close,
+                          color: Colors.white, size: 22.sp),
+                    ),
+                  ),
+                if (isMyStory)
+                  GestureDetector(
+                    onTap: () => _showOptionsMenu(context),
+                    behavior: HitTestBehavior.opaque,
+                    child: Padding(
+                      padding: EdgeInsets.all(8.r),
+                      child: Icon(Icons.more_vert,
+                          color: Colors.white, size: 24.sp),
                     ),
                   ),
               ],
             ),
           ),
+        ),
 
-          // ── 7. Bottom caption + badge ───────────────────────
-          Positioned(
-            bottom: 0, left: 0, right: 0,
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                    horizontal: 20.w, vertical: 20.h),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    if (story.caption != null &&
-                        story.caption!.isNotEmpty)
-                      Expanded(
-                        child: Text(story.caption!,
-                            style: MediumPopiMedi),
-                      )
-                    else
-                      const Spacer(),
-                    _MediaBadge(type: story.mediaType),
-                  ],
+        // ── 5. Bottom caption + badge ─────────────────────────
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            if (story.caption != null && story.caption!.isNotEmpty)
+              Expanded(
+                child: Text(
+                  story.caption!,
+                  style: MediumPopiMedi,
                 ),
-              ),
+              )
+            else
+              const Spacer(),
+
+            Padding(
+              padding: EdgeInsets.only(bottom: 50.h),
+              child: _MediaBadge(type: story.mediaType),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -681,13 +572,8 @@ class _FullScreenStoryViewerState extends State<_FullScreenStoryViewer>
 // ─────────────────────────────────────────────
 class _StoryMedia extends StatefulWidget {
   final ApiStory story;
-  final void Function(Duration)? onVideoDuration;
 
-  const _StoryMedia({
-    super.key,
-    required this.story,
-    this.onVideoDuration,
-  });
+  const _StoryMedia({super.key, required this.story});
 
   @override
   State<_StoryMedia> createState() => _StoryMediaState();
@@ -712,7 +598,6 @@ class _StoryMediaState extends State<_StoryMedia> {
     await _videoCtrl!.initialize();
     _videoCtrl!.setLooping(true);
     _videoCtrl!.play();
-    widget.onVideoDuration?.call(_videoCtrl!.value.duration);
     if (mounted) setState(() => _videoReady = true);
   }
 
@@ -764,88 +649,43 @@ class _StoryMediaState extends State<_StoryMedia> {
 }
 
 // ─────────────────────────────────────────────
-//  Animated progress bar segment
-// ─────────────────────────────────────────────
-class _ProgressBar extends StatelessWidget {
-  final bool filled;
-  final bool active;
-  final AnimationController controller;
-
-  const _ProgressBar({
-    required this.filled,
-    required this.active,
-    required this.controller,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(2),
-      child: SizedBox(
-        height: 2.5.h,
-        child: filled
-            ? const LinearProgressIndicator(
-          value: 1,
-          color: Colors.white,
-          backgroundColor: Colors.white38,
-        )
-            : active
-            ? AnimatedBuilder(
-          animation: controller,
-          builder: (_, __) => LinearProgressIndicator(
-            value: controller.value,
-            color: Colors.white,
-            backgroundColor: Colors.white38,
-          ),
-        )
-            : const LinearProgressIndicator(
-          value: 0,
-          color: Colors.white,
-          backgroundColor: Colors.white38,
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────
 //  Media type badge
 // ─────────────────────────────────────────────
-class _MediaBadge extends StatelessWidget {
-  final String type;
-  const _MediaBadge({required this.type});
+  class _MediaBadge extends StatelessWidget {
+    final String type;
+    const _MediaBadge({required this.type});
 
-  @override
-  Widget build(BuildContext context) {
-    final isVideo = type == 'video';
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
-      decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.45),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white24),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            isVideo
-                ? Icons.play_circle_outline
-                : Icons.photo_camera_outlined,
-            color: Colors.white,
-            size: 14.sp,
-          ),
-          SizedBox(width: 4.w),
-          Text(
-            isVideo ? "Video" : "Photo",
-            style: TextStyle(
+    @override
+    Widget build(BuildContext context) {
+      final isVideo = type == 'video';
+      return Container(
+        padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
+        decoration: BoxDecoration(
+          color: Colors.black.withOpacity(0.45),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.white24),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isVideo
+                  ? Icons.play_circle_outline
+                  : Icons.photo_camera_outlined,
               color: Colors.white,
-              fontSize: 11.sp,
-              fontWeight: FontWeight.w500,
+              size: 14.sp,
             ),
-          ),
-        ],
-      ),
-    );
+            SizedBox(width: 4.w),
+            Text(
+              isVideo ? "Video" : "Photo",
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 11.sp,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
   }
-}

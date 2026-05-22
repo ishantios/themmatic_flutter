@@ -285,16 +285,68 @@ class _HomeViewState extends State<HomeView> {
         );
       }),
       actions: [
-        IconButton(
-          onPressed: () {},
-          icon: Icon(Icons.favorite_border,
-              color: const Color(0xFF303C42), size: 24.sp),
+        Obx(() {
+          final socialController = Get.find<SocialController>();
+
+          // ✅ If user checked-in anywhere
+          final bool hasCheckedIn =
+              socialController.activeCheckInSocialId.value.isNotEmpty;
+
+          // ❌ Hide icon if not checked-in
+          if (!hasCheckedIn) {
+            return const SizedBox();
+          }
+
+          // ✅ Show icon if checked-in
+          return GestureDetector(
+            onTap: () async {
+              final socialId =
+                  socialController.activeCheckInSocialId.value;
+
+              if (socialId.isNotEmpty) {
+                await socialController.doCheckOut(socialId);
+              }
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Image.asset(
+                  "assets/image/check-out.png",
+                  width: 23.w,
+                  height: 23.h,
+                ),
+              ],
+            ),
+          );
+        }),
+
+        SizedBox(width: 6.w),
+
+        GestureDetector(
+          onTap: () {},
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 0.w),
+            child: Icon(
+              Icons.favorite_border,
+              color: const Color(0xFF303C42),
+              size: 25.sp,
+            ),
+          ),
         ),
-        IconButton(
-          onPressed: () {},
-          icon: Icon(Icons.notifications_none,
-              color: const Color(0xFF303C42), size: 24.sp),
+
+        GestureDetector(
+          onTap: () {},
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 4.w),
+            child: Icon(
+              Icons.notifications_none,
+              color: const Color(0xFF303C42),
+              size: 25.sp,
+            ),
+          ),
         ),
+
         Padding(
           padding: EdgeInsets.only(right: 14.w, left: 4.w),
           child: GestureDetector(
@@ -303,13 +355,16 @@ class _HomeViewState extends State<HomeView> {
               final profile = Get.find<ProfileController>();
               final url = profile.photoUrl.value;
               final localFile = profile.profilePhoto.value;
+
               return CircleAvatar(
                 radius: 18.r,
                 backgroundImage: url.isNotEmpty
                     ? NetworkImage(url) as ImageProvider
                     : localFile != null
                     ? FileImage(localFile) as ImageProvider
-                    : const AssetImage("assets/image/profile_login.jpg"),
+                    : const AssetImage(
+                  "assets/image/profile_login.jpg",
+                ),
               );
             }),
           ),
