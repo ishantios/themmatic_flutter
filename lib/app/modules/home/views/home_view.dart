@@ -11,7 +11,6 @@ import '../../profile/controllers/profile_controller.dart';
 import '../../social/controllers/social_controller.dart';
 import '../controllers/home_controller.dart';
 import '../../../../widget/live_crowd.dart';
-import '../views/select_location_screen.dart';
 
 class HomeView extends StatefulWidget {
   const HomeView({super.key});
@@ -47,19 +46,15 @@ class _HomeViewState extends State<HomeView> {
                   // ── Search Bar ──────────────────────────────────────────
                   Padding(
                     padding: EdgeInsets.only(
-                      left: 20.w,
-                      right: 20.w,
-                      top: 10.h,
-                      bottom: 10.h,
-                    ),
+                        left: 20.w, right: 20.w, top: 10.h, bottom: 10.h),
                     child: GestureDetector(
                       onTap: () async {
                         final prefs = await SharedPreferences.getInstance();
-                        String token = prefs.getString('token') ?? '';
+                        final token = prefs.getString('token') ?? '';
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => SearchScreen(token: token),
+                            builder: (_) => SearchScreen(token: token),
                           ),
                         );
                       },
@@ -78,20 +73,13 @@ class _HomeViewState extends State<HomeView> {
                               hintText:
                               "Search cafes, bars, lounges, artists...",
                               hintStyle: PopRegu.copyWith(
-                                color: Colors.black87,
-                                fontSize: 12.sp,
-                              ),
-                              prefixIcon: Icon(
-                                Icons.search,
-                                color: Colors.black87,
-                                size: 15.sp,
-                              ),
+                                  color: Colors.black87, fontSize: 12.sp),
+                              prefixIcon: Icon(Icons.search,
+                                  color: Colors.black87, size: 15.sp),
                               border: InputBorder.none,
                               isDense: true,
                               contentPadding: EdgeInsets.symmetric(
-                                vertical: 7.h,
-                                horizontal: 0,
-                              ),
+                                  vertical: 7.h, horizontal: 0),
                               disabledBorder: InputBorder.none,
                             ),
                           ),
@@ -100,41 +88,8 @@ class _HomeViewState extends State<HomeView> {
                     ),
                   ),
 
-                  // ── Category Icons ──────────────────────────────────────
-                  Padding(
-                    padding:
-                    EdgeInsets.symmetric(vertical: 10.h, horizontal: 8.w),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: List.generate(
-                        controller.categories.length,
-                            (index) {
-                          var category = controller.categories[index];
-                          return GestureDetector(
-                            onTap: () => controller.selectCategory(index),
-                            child: Column(
-                              children: [
-                                Image.asset(
-                                  category["icon"]!,
-                                  height: 34.h,
-                                  width: 34.w,
-                                ),
-                                SizedBox(height: 6.h),
-                                Text(
-                                  category["name"]!,
-                                  style: PopMedium.copyWith(
-                                    fontSize: 10.sp,
-                                    fontWeight: FontWeight.w500,
-                                    color: Colors.black,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
+                  // ── Category Icons (from API) ────────────────────────────
+                  _buildCategoryIcons(),
 
                   // ── Dynamic Nearby Check-In Card ────────────────────────
                   SizedBox(height: 15.h),
@@ -150,8 +105,8 @@ class _HomeViewState extends State<HomeView> {
                     child: Row(
                       children: [
                         const Expanded(
-                            child:
-                            Divider(color: Colors.black, thickness: 0.5)),
+                            child: Divider(
+                                color: Colors.black, thickness: 0.5)),
                         Padding(
                           padding: EdgeInsets.symmetric(horizontal: 15.w),
                           child: Text(
@@ -165,20 +120,33 @@ class _HomeViewState extends State<HomeView> {
                           ),
                         ),
                         const Expanded(
-                            child:
-                            Divider(color: Colors.black, thickness: 0.5)),
+                            child: Divider(
+                                color: Colors.black, thickness: 0.5)),
                       ],
                     ),
                   ),
+
                   SizedBox(height: 15.h),
+
+                  // ── Trending cards — filtered by selected category ───────
                   Obx(() {
                     final socialController = Get.find<SocialController>();
-                    final list = socialController.socials; // getAllSocials() already fetched
+                    final selectedCatId =
+                        controller.selectedCategoryId.value;
+
+                    var list = socialController.socials.toList();
+
+                    if (selectedCatId.isNotEmpty) {
+                      list = list
+                          .where((s) => s.categoryId == selectedCatId)
+                          .toList();
+                    }
 
                     if (socialController.isLoading.value) {
                       return SizedBox(
                         height: 450.h,
-                        child: const Center(child: CircularProgressIndicator()),
+                        child: const Center(
+                            child: CircularProgressIndicator()),
                       );
                     }
 
@@ -186,9 +154,20 @@ class _HomeViewState extends State<HomeView> {
                       return SizedBox(
                         height: 450.h,
                         child: Center(
-                          child: Text(
-                            'No venues available',
-                            style: TextStyle(color: Colors.grey, fontSize: 14.sp),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.storefront_outlined,
+                                  size: 48.sp, color: Colors.black26),
+                              SizedBox(height: 12.h),
+                              Text(
+                                selectedCatId.isNotEmpty
+                                    ? 'No venues in this category'
+                                    : 'No venues available',
+                                style: TextStyle(
+                                    color: Colors.grey, fontSize: 14.sp),
+                              ),
+                            ],
                           ),
                         ),
                       );
@@ -203,15 +182,20 @@ class _HomeViewState extends State<HomeView> {
                         itemBuilder: (context, index) {
                           final social = list[index];
                           return Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 12.w),
+                            padding:
+                            EdgeInsets.symmetric(horizontal: 12.w),
                             child: Obx(() {
-                              final coverUrl =
-                                  socialController.socialCoverUrls[social.id] ?? '';
+                              final coverUrl = socialController
+                                  .socialCoverUrls[social.id] ??
+                                  '';
                               return GestureDetector(
                                 onTap: () {
-                                  socialController.fetchSocialById(social.id);
-                                  socialController.fetchActiveUsers(social.id);
-                                  Get.toNamed(Routes.social, arguments: social);
+                                  socialController
+                                      .fetchSocialById(social.id);
+                                  socialController
+                                      .fetchActiveUsers(social.id);
+                                  Get.toNamed(Routes.social,
+                                      arguments: social);
                                 },
                                 child: _FlipCard(
                                   social: social,
@@ -225,6 +209,7 @@ class _HomeViewState extends State<HomeView> {
                       ),
                     );
                   }),
+
                   SizedBox(height: 80.h),
                 ],
               ),
@@ -235,7 +220,150 @@ class _HomeViewState extends State<HomeView> {
     );
   }
 
-  // ── AppBar ──────────────────────────────────────────────────────────────────
+  // ── Category Icons Section ───────────────────────────────────────────────
+  Widget _buildCategoryIcons() {
+    return Obx(() {
+      final categories = controller.apiCategories;
+      final isLoading = controller.isCategoriesLoading.value;
+      final selectedCatId = controller.selectedCategoryId.value;
+
+      // ── Loading skeleton ─────────────────────────────────────────
+      if (isLoading) {
+        return Padding(
+          padding: EdgeInsets.symmetric(vertical: 10.h, horizontal: 8.w),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: List.generate(5, (_) {
+              return Column(
+                children: [
+                  Container(
+                    width: 34.w,
+                    height: 34.h,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade200,
+                      borderRadius: BorderRadius.circular(8.r),
+                    ),
+                  ),
+                  SizedBox(height: 6.h),
+                  Container(
+                    width: 36.w,
+                    height: 8.h,
+                    color: Colors.grey.shade200,
+                  ),
+                ],
+              );
+            }),
+          ),
+        );
+      }
+
+      // ── Empty ─────────────────────────────────────────────────────
+      if (categories.isEmpty) return const SizedBox.shrink();
+
+      final bool allSelected = selectedCatId.isEmpty;
+
+      // ── Reusable chip builder ──────────────────────────────────────
+      Widget buildChip({
+        required bool isSelected,
+        required VoidCallback onTap,
+        required Widget icon,
+        required String label,
+      }) {
+        return GestureDetector(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: 68.w,
+            margin: EdgeInsets.symmetric(horizontal: 5.w),
+            padding: EdgeInsets.symmetric(vertical: 6.h),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? const Color(0xFF2F5D62)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(12.r),
+              border: Border.all(
+                color: isSelected
+                    ? const Color(0xFF2F5D62)
+                    : Colors.transparent,
+                width: 1.5,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(width: 34.w, height: 34.h, child: icon),
+                SizedBox(height: 6.h),
+                SizedBox(
+                  width: 64.w,
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,                      // ✅ FIXED: 2 → 1
+                    overflow: TextOverflow.ellipsis,  // ✅ long name → ...
+                    style: PopMedium.copyWith(
+                      fontSize: 9.sp,
+                      fontWeight: FontWeight.w500,
+                      color: isSelected ? Colors.white : Colors.black,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+
+      return Padding(
+        padding: EdgeInsets.symmetric(vertical: 10.h, horizontal: 8.w),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              // ── "All" chip ──────────────────────────────────────
+              buildChip(
+                isSelected: allSelected,
+                onTap: () {
+                  if (!allSelected) controller.selectApiCategory('');
+                },
+                icon: Icon(
+                  Icons.apps_rounded,
+                  size: 26.sp,
+                  color: allSelected ? Colors.white : Colors.black54,
+                ),
+                label: 'All',
+              ),
+
+              // ── One chip per category ───────────────────────────
+              ...categories.map((category) {
+                final isSelected = selectedCatId == category.id;
+                return buildChip(
+                  isSelected: isSelected,
+                  onTap: () => controller.selectApiCategory(category.id),
+                  icon: ClipRRect(
+                    borderRadius: BorderRadius.circular(18.r),
+                    child: Image.network(
+                      category.iconUrl,
+                      width: 28.w,
+                      height: 28.w,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Icon(
+                        Icons.category,
+                        size: 24.sp,
+                        color: isSelected ? Colors.white : Colors.black54,
+                      ),
+                    ),
+                  ),
+                  label: category.name,
+                );
+              }),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+
+  // ── AppBar ───────────────────────────────────────────────────────────────
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
       backgroundColor: Colors.white,
@@ -250,72 +378,52 @@ class _HomeViewState extends State<HomeView> {
                 color: const Color(0xFFABAAB3), size: 28.sp),
             SizedBox(width: 6.w),
             Flexible(
-            child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-            Text(
-            controller.cityName.value,
-            style: PopMedium.copyWith(
-            fontSize: 16.sp,
-            fontWeight: FontWeight.bold,
-            color: Colors.black,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            ),
-                GestureDetector(
-                  onTap: () {
-                    print("Change Location");
-                  },
-                  child: Row(
-                    children: [
-                      Text("Change ",
-                          style: PopMdm.copyWith(
-                              fontSize: 12.sp, color: Colors.grey)),
-                      Icon(Icons.keyboard_arrow_down,
-                          size: 16.sp, color: Colors.grey),
-                    ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    controller.cityName.value,
+                    style: PopMedium.copyWith(
+                      fontSize: 16.sp,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-              ],
+                  GestureDetector(
+                    onTap: () => debugPrint("Change Location"),
+                    child: Row(
+                      children: [
+                        Text("Change",
+                            style: PopMdm.copyWith(
+                                fontSize: 12.sp, color: Colors.grey)),
+                        Icon(Icons.keyboard_arrow_down,
+                            size: 16.sp, color: Colors.grey),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-            )
           ],
         );
       }),
       actions: [
         Obx(() {
           final socialController = Get.find<SocialController>();
-
-          // ✅ If user checked-in anywhere
           final bool hasCheckedIn =
               socialController.activeCheckInSocialId.value.isNotEmpty;
-
-          // ❌ Hide icon if not checked-in
-          if (!hasCheckedIn) {
-            return const SizedBox();
-          }
-
-          // ✅ Show icon if checked-in
+          if (!hasCheckedIn) return const SizedBox();
           return GestureDetector(
-            onTap: () async {
-              final socialId =
-                  socialController.activeCheckInSocialId.value;
-
-              if (socialId.isNotEmpty) {
-                await socialController.doCheckOut(socialId);
-              }
-            },
+            onTap: () => _showCheckoutDialog(context),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Image.asset(
-                  "assets/image/check-out.png",
-                  width: 23.w,
-                  height: 23.h,
-                ),
+                Image.asset("assets/image/check-out.png",
+                    width: 23.w, height: 23.h),
               ],
             ),
           );
@@ -327,11 +435,8 @@ class _HomeViewState extends State<HomeView> {
           onTap: () {},
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 0.w),
-            child: Icon(
-              Icons.favorite_border,
-              color: const Color(0xFF303C42),
-              size: 25.sp,
-            ),
+            child: Icon(Icons.favorite_border,
+                color: const Color(0xFF303C42), size: 25.sp),
           ),
         ),
 
@@ -339,11 +444,8 @@ class _HomeViewState extends State<HomeView> {
           onTap: () {},
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 4.w),
-            child: Icon(
-              Icons.notifications_none,
-              color: const Color(0xFF303C42),
-              size: 25.sp,
-            ),
+            child: Icon(Icons.notifications_none,
+                color: const Color(0xFF303C42), size: 25.sp),
           ),
         ),
 
@@ -355,16 +457,13 @@ class _HomeViewState extends State<HomeView> {
               final profile = Get.find<ProfileController>();
               final url = profile.photoUrl.value;
               final localFile = profile.profilePhoto.value;
-
               return CircleAvatar(
                 radius: 18.r,
                 backgroundImage: url.isNotEmpty
                     ? NetworkImage(url) as ImageProvider
                     : localFile != null
                     ? FileImage(localFile) as ImageProvider
-                    : const AssetImage(
-                  "assets/image/profile_login.jpg",
-                ),
+                    : const AssetImage("assets/image/profile_login.jpg"),
               );
             }),
           ),
@@ -373,7 +472,7 @@ class _HomeViewState extends State<HomeView> {
     );
   }
 
-  // ── Dynamic Nearby Check-In Card ────────────────────────────────────────────
+  // ── Dynamic Nearby Check-In Card ─────────────────────────────────────────
   Widget _dynamicCheckInCard() {
     final socialController = Get.find<SocialController>();
 
@@ -381,7 +480,6 @@ class _HomeViewState extends State<HomeView> {
       final isLoading = socialController.isNearbyLoading.value;
       final list = socialController.nearbySocials;
 
-      // ── Loading State ──────────────────────────────────────────
       if (isLoading) {
         return Container(
           width: 357.w,
@@ -394,7 +492,6 @@ class _HomeViewState extends State<HomeView> {
         );
       }
 
-      // ── Empty State ────────────────────────────────────────────
       if (list.isEmpty) {
         return Container(
           width: 357.w,
@@ -410,22 +507,18 @@ class _HomeViewState extends State<HomeView> {
                 Icon(Icons.storefront_outlined,
                     size: 28.sp, color: Colors.black38),
                 SizedBox(height: 6.h),
-                Text(
-                  'No nearby venues found',
-                  style:
-                  TextStyle(fontSize: 11.sp, color: Colors.black45),
-                ),
+                Text('No nearby venues found',
+                    style:
+                    TextStyle(fontSize: 11.sp, color: Colors.black45)),
               ],
             ),
           ),
         );
       }
 
-      // ── Swipeable Cards ────────────────────────────────────────
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Dot indicators
           SizedBox(
             width: 357.w,
             height: 127.h,
@@ -433,7 +526,6 @@ class _HomeViewState extends State<HomeView> {
               itemCount: list.length,
               itemBuilder: (context, index) {
                 final social = list[index];
-
                 return GestureDetector(
                   onTap: () {
                     socialController.fetchSocialById(social.id);
@@ -451,14 +543,10 @@ class _HomeViewState extends State<HomeView> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-
-                        // ── LEFT: Info + Check-In ──────────────
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-
-                              // Venue name
                               SizedBox(
                                 width: 180.w,
                                 child: Text(
@@ -473,10 +561,7 @@ class _HomeViewState extends State<HomeView> {
                                   ),
                                 ),
                               ),
-
                               SizedBox(height: 4.h),
-
-                              // Description
                               SizedBox(
                                 width: 180.w,
                                 child: Text(
@@ -484,13 +569,11 @@ class _HomeViewState extends State<HomeView> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                      fontSize: 10.sp, color: Colors.black54),
+                                      fontSize: 10.sp,
+                                      color: Colors.black54),
                                 ),
                               ),
-
                               SizedBox(height: 4.h),
-
-                              // Timings
                               Row(
                                 children: [
                                   Icon(Icons.access_time,
@@ -509,8 +592,6 @@ class _HomeViewState extends State<HomeView> {
                                 ],
                               ),
                               SizedBox(height: 4.h),
-
-                              // Distance badge
                               if (social.distanceKm != null)
                                 Row(
                                   children: [
@@ -525,16 +606,12 @@ class _HomeViewState extends State<HomeView> {
                                     ),
                                   ],
                                 ),
-
                               const Spacer(),
-
-                              // Check-In / Check-Out button
                               Obx(() {
                                 final isCheckedIn = socialController
                                     .isCheckedInTo(social.id);
                                 final isCheckingIn =
                                     socialController.isCheckingIn.value;
-
                                 return GestureDetector(
                                   onTap: isCheckingIn
                                       ? null
@@ -579,14 +656,11 @@ class _HomeViewState extends State<HomeView> {
                             ],
                           ),
                         ),
-
                         SizedBox(width: 8.w),
-
-                        // ── RIGHT: Cover Image ─────────────────
                         Obx(() {
-                          final url = socialController
-                              .socialCoverUrls[social.id] ??
-                              '';
+                          final url =
+                              socialController.socialCoverUrls[social.id] ??
+                                  '';
                           return ClipRRect(
                             borderRadius: BorderRadius.circular(10.r),
                             child: url.isNotEmpty
@@ -608,8 +682,6 @@ class _HomeViewState extends State<HomeView> {
               },
             ),
           ),
-
-          // ── Swipe hint dots ──────────────────────────────────
           if (list.length > 1) ...[
             SizedBox(height: 8.h),
             Row(
@@ -620,7 +692,7 @@ class _HomeViewState extends State<HomeView> {
                   margin: EdgeInsets.symmetric(horizontal: 3.w),
                   width: 5.w,
                   height: 5.w,
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     color: Colors.black26,
                     shape: BoxShape.circle,
                   ),
@@ -633,7 +705,6 @@ class _HomeViewState extends State<HomeView> {
     });
   }
 
-  // ── Image Fallback ──────────────────────────────────────────────────────────
   Widget _imageFallback() {
     return Container(
       height: 102.h,
@@ -643,6 +714,115 @@ class _HomeViewState extends State<HomeView> {
         borderRadius: BorderRadius.circular(10.r),
       ),
       child: Icon(Icons.storefront, size: 28.sp, color: Colors.black45),
+    );
+  }
+
+  // ── Checkout Confirmation Dialog ─────────────────────────────────────────
+  void _showCheckoutDialog(BuildContext context) {
+    final socialController = Get.find<SocialController>();
+    final checkedInId = socialController.activeCheckInSocialId.value;
+
+    if (checkedInId.isEmpty) {
+      Get.snackbar('Not Checked In', 'You are not checked in to any venue.',
+          snackPosition: SnackPosition.TOP,
+          duration: const Duration(seconds: 2));
+      return;
+    }
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        final RxBool isLoading = false.obs;
+        return Dialog(
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16.r)),
+          elevation: 0,
+          backgroundColor: Colors.white,
+          child: Container(
+            padding:
+            EdgeInsets.symmetric(horizontal: 24.w, vertical: 32.h),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  "Are you sure you want to Check Out?",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 18.sp,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.black),
+                ),
+                SizedBox(height: 30.h),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Obx(
+                          () => SizedBox(
+                        width: 100.w,
+                        height: 45.h,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.black,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                                borderRadius:
+                                BorderRadius.circular(15.r)),
+                          ),
+                          onPressed: isLoading.value
+                              ? null
+                              : () async {
+                            isLoading.value = true;
+                            try {
+                              Navigator.of(context,
+                                  rootNavigator: true)
+                                  .pop();
+                              await socialController
+                                  .doCheckOut(checkedInId);
+                            } catch (_) {}
+                            isLoading.value = false;
+                          },
+                          child: isLoading.value
+                              ? SizedBox(
+                            width: 20.w,
+                            height: 20.w,
+                            child: const CircularProgressIndicator(
+                                color: Colors.white, strokeWidth: 2),
+                          )
+                              : Text("Yes",
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 18.sp)),
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: 20.w),
+                    SizedBox(
+                      width: 100.w,
+                      height: 45.h,
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(
+                              color: Colors.black, width: 1.5.w),
+                          shape: RoundedRectangleBorder(
+                              borderRadius:
+                              BorderRadius.circular(15.r)),
+                        ),
+                        onPressed: () => Navigator.pop(context),
+                        child: Text("No",
+                            style: TextStyle(
+                                color: Colors.black,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 18.sp)),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -689,16 +869,11 @@ class _FlipCardState extends State<_FlipCard>
 
   void _flip() {
     if (!_isFlipped) {
-      // ✅ Sirf front→back flip par fetch karo
       final sc = Get.find<SocialController>();
       sc.fetchSocialMeta(widget.social.id);
       sc.fetchActiveUsers(widget.social.id);
     }
-    if (_isFlipped) {
-      _animController.reverse();
-    } else {
-      _animController.forward();
-    }
+    _isFlipped ? _animController.reverse() : _animController.forward();
     setState(() => _isFlipped = !_isFlipped);
   }
 
@@ -735,30 +910,20 @@ class _FlipCardState extends State<_FlipCard>
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // ── Cover Image ──────────────────────────────
           widget.coverUrl.isNotEmpty
-              ? Image.network(
-            widget.coverUrl,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => _imageFallback(),
-          )
+              ? Image.network(widget.coverUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => _imageFallback())
               : _imageFallback(),
-
-          // ── Dark gradient overlay ─────────────────────
           Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [
-                  Colors.transparent,
-                  Colors.black.withOpacity(0.65),
-                ],
+                colors: [Colors.transparent, Colors.black.withOpacity(0.65)],
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
               ),
             ),
           ),
-
-          // ── Bottom info ───────────────────────────────
           Positioned(
             bottom: 16.h,
             left: 16.w,
@@ -766,27 +931,18 @@ class _FlipCardState extends State<_FlipCard>
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                // Venue name
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        widget.social.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16.sp,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    widget.social.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16.sp,
+                        fontWeight: FontWeight.bold),
                   ),
                 ),
                 SizedBox(width: 8.w),
-                // Live Crowd flip badge
                 Container(
                   padding: EdgeInsets.symmetric(
                       horizontal: 12.w, vertical: 6.h),
@@ -797,17 +953,13 @@ class _FlipCardState extends State<_FlipCard>
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.people,
-                          color: Colors.white, size: 14.sp),
+                      Icon(Icons.people, color: Colors.white, size: 14.sp),
                       SizedBox(width: 4.w),
-                      Text(
-                        "Live Crowd",
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 12.sp,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
+                      Text("Live Crowd",
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12.sp,
+                              fontWeight: FontWeight.w500)),
                     ],
                   ),
                 ),
@@ -819,12 +971,10 @@ class _FlipCardState extends State<_FlipCard>
     );
   }
 
-  Widget _imageFallback() {
-    return Container(
-      color: const Color(0xFFEEEDEF),
-      child: Icon(Icons.storefront, size: 64.sp, color: Colors.black26),
-    );
-  }
+  Widget _imageFallback() => Container(
+    color: const Color(0xFFEEEDEF),
+    child: Icon(Icons.storefront, size: 64.sp, color: Colors.black26),
+  );
 
   Widget _buildBack() {
     return ClipRRect(
@@ -833,7 +983,6 @@ class _FlipCardState extends State<_FlipCard>
         color: Colors.white,
         child: SingleChildScrollView(
           physics: const NeverScrollableScrollPhysics(),
-          // ✅ social.id pass karo
           child: liveCrowdCard(widget.social.id),
         ),
       ),

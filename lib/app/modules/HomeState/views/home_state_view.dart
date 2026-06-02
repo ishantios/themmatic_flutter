@@ -4,10 +4,12 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'package:tap/app/bottom_nevi/bottom_navi.dart';
+import 'package:tap/app/modules/social/controllers/social_controller.dart';
 import 'package:tap/core/constant/appcolors.dart';
 import '../../../../core/constant/styles.dart';
 import '../../../../widget/categories_widget.dart';
 import '../../../../widget/home_state_widget.dart';
+import '../../../../Model/saocial_model.dart';       // ✅ Add karo
 import '../../../routes/app_pages.dart';
 import '../../home/views/home_view.dart';
 import '../controllers/home_state_controller.dart';
@@ -17,6 +19,9 @@ class HomeStateView extends GetView<HomeStateController> {
 
   @override
   Widget build(BuildContext context) {
+    // ✅ Arguments se SocialModel lo
+    final social = Get.arguments as SocialModel;
+
     return Scaffold(
       backgroundColor: AppColors.colorWhite,
       body: SafeArea(
@@ -154,13 +159,16 @@ class HomeStateView extends GetView<HomeStateController> {
                                       width: 20.w,
                                       decoration: BoxDecoration(
                                         color: const Color(0xFF2F5D62),
-                                        borderRadius: BorderRadius.circular(6.r),
+                                        borderRadius:
+                                        BorderRadius.circular(6.r),
                                       ),
-                                      child: Icon(Icons.star, size: 14.sp, color: Colors.white),
+                                      child: Icon(Icons.star,
+                                          size: 14.sp, color: Colors.white),
                                     ),
                                     SizedBox(width: 5.w),
                                     Padding(
-                                      padding: EdgeInsets.only(right: 10.w),
+                                      padding:
+                                      EdgeInsets.only(right: 10.w),
                                       child: Text("4.1", style: PopMedi),
                                     ),
                                   ],
@@ -205,7 +213,8 @@ class HomeStateView extends GetView<HomeStateController> {
                     ),
                   ),
 
-                  homeState(controller),
+                  // ✅ FIXED — social.id pass karo
+                  HomeStateWidget(socialId: social.id),
 
                   /// Vibe Indicator
                   SizedBox(height: 20.h),
@@ -228,7 +237,9 @@ class HomeStateView extends GetView<HomeStateController> {
                   SizedBox(height: 10.h),
                   Padding(
                     padding: EdgeInsets.only(left: 10.w),
-                    child: Text("Lorem Ipsum is simply dummy text...", style: InterReqular),
+                    child: Text(
+                        "Lorem Ipsum is simply dummy text...",
+                        style: InterReqular),
                   ),
 
                   SizedBox(height: 20.h),
@@ -277,7 +288,8 @@ class HomeStateView extends GetView<HomeStateController> {
                             Container(
                               width: double.infinity,
                               color: const Color(0xFFC9735A),
-                              padding: EdgeInsets.symmetric(vertical: 12.h),
+                              padding:
+                              EdgeInsets.symmetric(vertical: 12.h),
                               child: Text(
                                 'Google Map',
                                 textAlign: TextAlign.center,
@@ -301,7 +313,7 @@ class HomeStateView extends GetView<HomeStateController> {
   }
 }
 
-// ── Premium Dialog — fully dynamic, no fixed height ──────────────────────────
+// ── Premium Dialog ────────────────────────────────────────────────────────────
 
 class _PremiumDialog extends StatelessWidget {
   const _PremiumDialog();
@@ -312,10 +324,9 @@ class _PremiumDialog extends StatelessWidget {
     final screenHeight = MediaQuery.of(context).size.height;
 
     return Dialog(
-      // let content decide height
       insetPadding: EdgeInsets.symmetric(
-        horizontal: screenWidth * 0.08, // 8% margin on each side
-        vertical:   screenHeight * 0.1, // keep it away from edges
+        horizontal: screenWidth * 0.08,
+        vertical: screenHeight * 0.1,
       ),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20.r),
@@ -324,10 +335,8 @@ class _PremiumDialog extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 24.h),
         child: Column(
-          mainAxisSize: MainAxisSize.min, // ← wraps content, no fixed height
+          mainAxisSize: MainAxisSize.min,
           children: [
-
-            // ── Title row ──────────────────────────────────────────────
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -346,12 +355,9 @@ class _PremiumDialog extends StatelessWidget {
                 ),
               ],
             ),
-
             SizedBox(height: 16.h),
             Divider(thickness: 1, height: 1),
             SizedBox(height: 16.h),
-
-            // ── Subtitle ───────────────────────────────────────────────
             RichText(
               textAlign: TextAlign.center,
               text: TextSpan(
@@ -368,25 +374,19 @@ class _PremiumDialog extends StatelessWidget {
                 ],
               ),
             ),
-
             SizedBox(height: 20.h),
-
-            // ── Feature list ───────────────────────────────────────────
             _featureItem("Unlimited Knocks"),
             SizedBox(height: 10.h),
             _featureItem("Unlimited Check-ins"),
             SizedBox(height: 10.h),
             _featureItem("Unlimited Retains"),
-
             SizedBox(height: 20.h),
             Divider(thickness: 1, height: 1),
             SizedBox(height: 20.h),
-
-            // ── Continue button ────────────────────────────────────────
             GestureDetector(
               onTap: () => Get.toNamed(Routes.checkFailed),
               child: Container(
-                width: double.infinity,      // full width inside dialog
+                width: double.infinity,
                 height: 48.h,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12.r),

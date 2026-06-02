@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -168,15 +169,11 @@ class _SocialDetailViewState extends State<SocialDetailView> {
                                 PopMedium?.copyWith(fontSize: 14.sp)),
                           ),
                           Obx(() {
-                            final meta = controller.socialMeta.value;
-                            final ratings = meta?['ratings']
-                            as Map<String, dynamic>? ??
-                                {};
-                            final double avg =
-                            (ratings['average_rating'] ?? 0)
-                                .toDouble();
-                            final String displayRating =
-                            avg > 0 ? avg.toStringAsFixed(1) : '';
+                            // ✅ socialMetaMap se lo — yeh live update hota hai
+                            final meta = controller.socialMetaMap[social.id];
+                            final ratings = meta?['ratings'] as Map<String, dynamic>? ?? {};
+                            final double avg = (ratings['average_rating'] ?? 0).toDouble();
+                            final String displayRating = avg > 0 ? avg.toStringAsFixed(1) : '';
                             return Row(
                               children: [
                                 Container(
@@ -184,18 +181,17 @@ class _SocialDetailViewState extends State<SocialDetailView> {
                                   width: 20.w,
                                   decoration: BoxDecoration(
                                     color: const Color(0xFF2F5D62),
-                                    borderRadius:
-                                    BorderRadius.circular(6.r),
+                                    borderRadius: BorderRadius.circular(6.r),
                                   ),
-                                  child: Icon(Icons.star,
-                                      size: 14.sp, color: Colors.white),
+                                  child: Icon(Icons.star, size: 14.sp, color: Colors.white),
                                 ),
                                 SizedBox(width: 5.w),
                                 Padding(
                                   padding: EdgeInsets.only(right: 10.w),
-                                  child: Text(displayRating,
-                                      style: PopMedium?.copyWith(
-                                          fontSize: 12.sp)),
+                                  child: Text(
+                                    displayRating,
+                                    style: PopMedium?.copyWith(fontSize: 12.sp),
+                                  ),
                                 ),
                               ],
                             );
@@ -250,7 +246,6 @@ class _SocialDetailViewState extends State<SocialDetailView> {
       final isCheckedIn = controller.isCheckedInTo(social.id);
       final isLoading = controller.isCheckingIn.value;
 
-      // Already checked in — green non-tappable button
       if (isCheckedIn) {
         return GestureDetector(
           onTap: () => Get.toNamed(Routes.discover),
@@ -262,20 +257,14 @@ class _SocialDetailViewState extends State<SocialDetailView> {
               borderRadius: BorderRadius.circular(10.r),
             ),
             alignment: Alignment.center,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  "Checked In ✓",
-                  style: PopMediu?.copyWith(color: Colors.white),
-                ),
-              ],
+            child: Text(
+              "Checked In ✓",
+              style: PopMediu?.copyWith(color: Colors.white),
             ),
           ),
         );
       }
 
-      // Not checked in — orange tappable button
       return SizedBox(
         width: double.infinity,
         height: 48.h,
@@ -286,18 +275,7 @@ class _SocialDetailViewState extends State<SocialDetailView> {
                 borderRadius: BorderRadius.circular(10.r)),
             elevation: 0,
           ),
-          onPressed: isLoading
-              ? null
-              : () async {
-            final result = await controller.handleCheckIn(social.id);
-            if (result && context.mounted) {
-              showDialog(
-                context: context,
-                barrierDismissible: false,
-                builder: (context) => const PremiumDialog(),
-              );
-            }
-          },
+          onPressed: isLoading ? null : _handleCheckInTap,
           child: isLoading
               ? SizedBox(
               height: 20.h,
@@ -311,241 +289,522 @@ class _SocialDetailViewState extends State<SocialDetailView> {
     });
   }
 
+  Future<void> _handleCheckInTap() async {
+    final checkedInElsewhere =
+        controller.activeCheckInSocialId.value.isNotEmpty &&
+            controller.activeCheckInSocialId.value != social.id;
+
+    if (checkedInElsewhere) {
+      final confirmed = await _showSwitchCheckInDialog();
+      if (confirmed != true) return;
+    }
+
+    final result = await controller.handleCheckIn(social.id);
+
+    if (result && context.mounted) {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const PremiumDialog(),
+      );
+    }
+  }
+
+  Future<bool?> _showSwitchCheckInDialog() {
+    return showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20.r)),
+        child: Padding(
+          padding: EdgeInsets.all(24.w),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: EdgeInsets.all(12.w),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE07A5F).withOpacity(0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.swap_horiz_rounded,
+                    size: 32.sp, color: const Color(0xFFE07A5F)),
+              ),
+              SizedBox(height: 16.h),
+              Text(
+                'Switch Check-In?',
+                style: PopMedium?.copyWith(
+                    fontSize: 18.sp, color: Colors.black),
+                textAlign: TextAlign.center,
+              ),
+              SizedBox(height: 10.h),
+              Text(
+                "You're already checked in somewhere. Checking in here will automatically check you out of the previous place.",
+                style: Regpop?.copyWith(
+                    fontSize: 13.sp, color: Colors.black54),
+                textAlign: TextAlign.center,
+              ),
+              SizedBox(height: 24.h),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Colors.black26),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10.r)),
+                        padding: EdgeInsets.symmetric(vertical: 12.h),
+                      ),
+                      child: Text('Cancel',
+                          style: PopMediu?.copyWith(
+                              color: Colors.black54)),
+                    ),
+                  ),
+                  SizedBox(width: 12.w),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFE07A5F),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10.r)),
+                        padding: EdgeInsets.symmetric(vertical: 12.h),
+                      ),
+                      child: Text('Check In',
+                          style:
+                          PopMediu?.copyWith(color: Colors.white)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   // ── Live Crowd Insights ────────────────────────────────────────────
 
   Widget _buildLiveCrowd() {
     return Obx(() {
-      final isLoading = controller.isMetaLoading.value;
+      final meta     = controller.socialMetaMap[social.id];
+      final computed = controller.activeUserDemographics[social.id];
+      final isLoading =
+          meta == null && computed == null && controller.isMetaLoading.value;
 
       if (isLoading) {
         return Container(
-          padding: EdgeInsets.all(16.w),
           decoration: BoxDecoration(
-            color: const Color(0xFFFAF5FF),
-            borderRadius: BorderRadius.circular(16.r),
-            border: Border.all(color: const Color(0xFFE8D5F5), width: 1),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(28.r),
           ),
-          child: SizedBox(
-            height: 120.h,
-            child: const Center(child: CircularProgressIndicator()),
-          ),
+          height: 300.h,
+          child: const Center(child: CircularProgressIndicator()),
         );
       }
 
-      final meta = controller.socialMeta.value;
       final liveActivity =
           meta?['live_activity'] as Map<String, dynamic>? ?? {};
-      final demographics =
-          meta?['demographics'] as Map<String, dynamic>? ?? {};
       final peakTimes =
           meta?['peak_times'] as Map<String, dynamic>? ?? {};
 
-      final int totalActive = liveActivity['active_users'] as int? ??
-          controller.activeUsers.length;
+      final int totalActive = controller.activeUserMap[social.id]
+          ?? (liveActivity['active_users'] as int? ?? 0);
 
-      final genderDist =
-          demographics['gender_distribution'] as Map<String, dynamic>? ??
-              {};
-      final int male = (genderDist['male'] as num?)?.toInt() ?? 0;
-      final int female = (genderDist['female'] as num?)?.toInt() ?? 0;
-      final int other = (genderDist['other'] as num?)?.toInt() ?? 0;
+      final metaDemographics =
+      meta?['demographics'] as Map<String, dynamic>?;
 
-      final ageGroupsMap =
-          demographics['age_groups'] as Map<String, dynamic>? ?? {};
+      final metaGender = metaDemographics?['gender_distribution']
+      as Map<String, dynamic>?;
+      final computedGender =
+      computed?['gender'] as Map<String, dynamic>?;
+      final genderDist = metaGender ?? computedGender ?? {};
+
+      final double male   = (genderDist['male']   as num?)?.toDouble() ?? 0;
+      final double female = (genderDist['female'] as num?)?.toDouble() ?? 0;
+      final double other  = (genderDist['other']  as num?)?.toDouble() ?? 0;
+
+      final metaAge =
+      metaDemographics?['age_groups'] as Map<String, dynamic>?;
+      final computedAge = computed?['age'] as Map<String, dynamic>?;
+      final ageGroupsMap = metaAge ?? computedAge ?? {};
+
       final int age1824 = (ageGroupsMap['18-24'] as num?)?.toInt() ?? 0;
       final int age2534 = (ageGroupsMap['25-34'] as num?)?.toInt() ?? 0;
       final int age3544 = (ageGroupsMap['35-44'] as num?)?.toInt() ?? 0;
-      final int age45p = (ageGroupsMap['45+'] as num?)?.toInt() ?? 0;
+      final int age45p  = (ageGroupsMap['45+']   as num?)?.toInt() ?? 0;
       final int totalInGroups = age1824 + age2534 + age3544 + age45p;
 
       int pct(int count) =>
           totalInGroups > 0 ? ((count / totalInGroups) * 100).round() : 0;
 
-      final String busiestDay =
-          peakTimes['busiest_day'] as String? ?? '';
-      final String busiestHour =
-          peakTimes['busiest_hour'] as String? ?? '';
+      final String busiestDay  = peakTimes['busiest_day']  as String? ?? '';
+      final String busiestHour = peakTimes['busiest_hour'] as String? ?? '';
 
-      final ageGroups = [
-        {
-          'label': '18-24',
-          'pct': pct(age1824),
-          'count': age1824,
-          'color': const Color(0xFFE8A598)
-        },
-        {
-          'label': '25-34',
-          'pct': pct(age2534),
-          'count': age2534,
-          'color': const Color(0xFFD4816E)
-        },
-        {
-          'label': '35-44',
-          'pct': pct(age3544),
-          'count': age3544,
-          'color': const Color(0xFFF2C4B8)
-        },
-        {
-          'label': '45+',
-          'pct': pct(age45p),
-          'count': age45p,
-          'color': const Color(0xFFB0BEC5)
-        },
-      ];
+      final bool hasGenderData = (male + female + other) > 0;
+      final bool hasAgeData    = totalInGroups > 0;
 
       return Container(
-        padding: EdgeInsets.all(16.w),
         decoration: BoxDecoration(
-          color: const Color(0xFFFAF5FF),
-          borderRadius: BorderRadius.circular(16.r),
-          border: Border.all(color: const Color(0xFFE8D5F5), width: 1),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(28.r),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 20.r,
+              offset: Offset(0.w, 10.h),
+            ),
+          ],
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  "Live Crowd Insights",
-                  style: TextStyle(
-                    fontSize: 18.sp,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.black,
-                    letterSpacing: -0.5.sp,
-                  ),
+            Container(
+              padding: EdgeInsets.all(20.w),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(28.r),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFF7F3FF), Color(0xFFE8E5F2)],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
                 ),
-                Row(
-                  children: [
-                    Icon(Icons.people, size: 16.sp, color: Colors.black),
-                    SizedBox(width: 4.w),
-                    Text("Active ", style: TextStyle(fontSize: 13.sp)),
-                    Text(
-                      "$totalActive",
-                      style: TextStyle(
-                        fontSize: 14.sp,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF2E9D6F),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            SizedBox(height: 6.h),
-            Row(
-              children: [
-                Container(
-                  padding: EdgeInsets.symmetric(
-                      horizontal: 4.w, vertical: 2.h),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF7A9B63),
-                    borderRadius: BorderRadius.circular(12.r),
-                  ),
-                  child: Row(
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Header
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Icon(Icons.circle, size: 3.sp, color: Colors.white),
-                      SizedBox(width: 4.w),
                       Text(
-                        "LIVE",
+                        "Live Crowd Insights",
                         style: TextStyle(
-                            fontSize: 8.sp, color: Colors.white),
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(width: 8.w),
-                Text(
-                  busiestDay.isNotEmpty
-                      ? 'Busiest: $busiestDay'
-                      '${busiestHour.isNotEmpty ? " at $busiestHour" : ""}'
-                      : 'Updated live',
-                  style: TextStyle(
-                      fontSize: 8.sp, color: Colors.grey.shade500),
-                ),
-              ],
-            ),
-            SizedBox(height: 12.h),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  flex: 5,
-                  child: Column(
-                    children: [
-                      Text("Gender Distribution",
-                          style: TextStyle(fontSize: 13.sp)),
-                      SizedBox(height: 12.h),
-                      (male == 0 && female == 0 && other == 0)
-                          ? _emptyChart()
-                          : SizedBox(
-                        height: 110.h,
-                        child: CustomPaint(
-                          painter: _DonutChartPainter(
-                              male: male,
-                              female: female,
-                              other: other),
+                          fontSize: 18.sp,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.black,
+                          letterSpacing: -0.5.sp,
                         ),
                       ),
-                      SizedBox(height: 8.h),
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          _genderLegend(
-                              'Male', const Color(0xFF7B9EA6), male),
-                          SizedBox(width: 8.w),
-                          _genderLegend(
-                              'Female', const Color(0xFFE8A598), female),
-                        ],
-                      ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          _genderLegend(
-                              'Other', const Color(0xFFB0BEC5), other),
+                          Icon(Icons.people,
+                              size: 16.sp, color: Colors.black),
+                          SizedBox(width: 4.w),
+                          Text("Active ",
+                              style: TextStyle(fontSize: 13.sp)),
+                          Text(
+                            "$totalActive",
+                            style: TextStyle(
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF2E9D6F),
+                            ),
+                          ),
                         ],
                       ),
                     ],
                   ),
-                ),
-                SizedBox(width: 16.w),
-                Expanded(
-                  flex: 5,
-                  child: Column(
+
+                  SizedBox(height: 4.h),
+
+                  // LIVE Badge
+                  Row(
+                    children: [
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                            horizontal: 4.w, vertical: 2.h),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF7A9B63),
+                          borderRadius: BorderRadius.circular(12.r),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.circle,
+                                size: 3.sp, color: Colors.white),
+                            SizedBox(width: 4.w),
+                            Text("LIVE",
+                                style: TextStyle(
+                                    fontSize: 8.sp, color: Colors.white)),
+                          ],
+                        ),
+                      ),
+                      SizedBox(width: 8.w),
+                      Text(
+                        busiestDay.isNotEmpty
+                            ? 'Busiest: $busiestDay'
+                            '${busiestHour.isNotEmpty ? " at $busiestHour" : ""}'
+                            : 'Updated live',
+                        style: TextStyle(
+                            fontSize: 8.sp, color: Colors.grey.shade500),
+                      ),
+                    ],
+                  ),
+
+                  SizedBox(height: 4.h),
+
+                  // Charts Row
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Age Groups',
-                          style: TextStyle(
-                              fontSize: 12.sp,
-                              fontWeight: FontWeight.w600)),
-                      SizedBox(height: 10.h),
-                      totalInGroups == 0
-                          ? Text('No data yet',
-                          style: TextStyle(
-                              fontSize: 11.sp, color: Colors.black38))
-                          : Column(
-                        children: ageGroups
-                            .map((g) => Padding(
-                          padding:
-                          EdgeInsets.only(bottom: 8.h),
-                          child: _ageGroupRow(
-                            label: g['label'] as String,
-                            pct: g['pct'] as int,
-                            count: g['count'] as int,
-                            color: g['color'] as Color,
-                          ),
-                        ))
-                            .toList(),
+                      // ── Gender ──────────────────────────────────
+                      Expanded(
+                        flex: 5,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text("Gender Distribution",
+                                style: TextStyle(fontSize: 13.sp)),
+                            SizedBox(height: 10.h),
+                            SizedBox(
+                              height: 120.h,
+                              child: hasGenderData
+                                  ? PieChart(
+                                PieChartData(
+                                  centerSpaceRadius: 32.r,
+                                  sectionsSpace: 0.r,
+                                  startDegreeOffset: 250,
+                                  sections: [
+                                    _lcSection(female,
+                                        const Color(0xFFEBBAB5)),
+                                    _lcSection(other,
+                                        const Color(0xFFA6ADCF)),
+                                    _lcSection(male,
+                                        const Color(0xFF98C1C9)),
+                                  ],
+                                ),
+                              )
+                                  : Center(
+                                child: Column(
+                                  mainAxisAlignment:
+                                  MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Icons.people_outline,
+                                        size: 28.sp,
+                                        color: Colors.black12),
+                                    SizedBox(height: 6.h),
+                                    Text(
+                                      'Waiting for\ncheck-ins...',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 9.sp,
+                                        color: Colors.black26,
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            SizedBox(height: 8.h),
+                            Row(
+                              mainAxisAlignment:
+                              MainAxisAlignment.spaceEvenly,
+                              children: [
+                                _lcLegendDot(
+                                    const Color(0xFF98C1C9), "Male"),
+                                _lcLegendDot(
+                                    const Color(0xFFEBBAB5), "Female"),
+                                _lcLegendDot(
+                                    const Color(0xFFA6ADCF), "Other"),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      SizedBox(width: 4.w),
+
+                      // ── Age ─────────────────────────────────────
+                      Expanded(
+                        flex: 4,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text("Age Groups",
+                                style: TextStyle(fontSize: 13.sp)),
+                            SizedBox(height: 12.h),
+                            hasAgeData
+                                ? Column(
+                              children: [
+                                _lcAgeBar(
+                                    "18-24",
+                                    "${pct(age1824)}%",
+                                    "$age1824",
+                                    const Color(0xFF5D8289)),
+                                SizedBox(height: 8.h),
+                                _lcAgeBar(
+                                    "25-34",
+                                    "${pct(age2534)}%",
+                                    "$age2534",
+                                    const Color(0xFF5D7B87)),
+                                SizedBox(height: 8.h),
+                                _lcAgeBar(
+                                    "35-44",
+                                    "${pct(age3544)}%",
+                                    "$age3544",
+                                    const Color(0xFF6C7396)),
+                                SizedBox(height: 8.h),
+                                _lcAgeBar(
+                                    "45+",
+                                    "${pct(age45p)}%",
+                                    "$age45p",
+                                    const Color(0xFF8E7B9E)),
+                              ],
+                            )
+                                : Column(
+                              children: [
+                                _lcEmptyAgeBar("18-24",
+                                    const Color(0xFF5D8289)),
+                                SizedBox(height: 8.h),
+                                _lcEmptyAgeBar("25-34",
+                                    const Color(0xFF5D7B87)),
+                                SizedBox(height: 8.h),
+                                _lcEmptyAgeBar("35-44",
+                                    const Color(0xFF6C7396)),
+                                SizedBox(height: 8.h),
+                                _lcEmptyAgeBar("45+",
+                                    const Color(0xFF8E7B9E)),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
       );
     });
+  }
+
+  // ── Local Helpers ─────────────────────────────────────────────────
+
+  Widget _lcLegendDot(Color color, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8.w,
+          height: 8.h,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        SizedBox(width: 4.w),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 8.sp,
+            color: Colors.black54,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    );
+  }
+
+  PieChartSectionData _lcSection(double val, Color col) {
+    return PieChartSectionData(
+      value: val > 0 ? val : 0.001,
+      color: col,
+      radius: 30.r,
+      showTitle: val > 0,
+      title: val > 0 ? "${val.toInt()}" : '',
+      titleStyle: TextStyle(
+        fontSize: 12.sp,
+        fontWeight: FontWeight.bold,
+        color: Colors.black54,
+      ),
+    );
+  }
+
+  Widget _lcAgeBar(String label, String percent, String count, Color color) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10.r),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 4,
+            child: Container(
+              padding: EdgeInsets.symmetric(vertical: 8.h),
+              color: color.withOpacity(0.85),
+              alignment: Alignment.center,
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 8.sp,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 6,
+            child: Container(
+              padding: EdgeInsets.symmetric(vertical: 8.h),
+              color: color.withOpacity(0.3),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  Text(percent,
+                      style: TextStyle(
+                          fontSize: 8.sp, fontWeight: FontWeight.bold)),
+                  Text(count,
+                      style: TextStyle(
+                          fontSize: 8.sp, fontWeight: FontWeight.bold)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _lcEmptyAgeBar(String label, Color color) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10.r),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 4,
+            child: Container(
+              padding: EdgeInsets.symmetric(vertical: 8.h),
+              color: color.withOpacity(0.3),
+              alignment: Alignment.center,
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 8.sp,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 6,
+            child: Container(
+              padding: EdgeInsets.symmetric(vertical: 8.h),
+              color: color.withOpacity(0.08),
+              alignment: Alignment.center,
+              child: Text(
+                '—',
+                style: TextStyle(
+                  fontSize: 8.sp,
+                  color: Colors.black26,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   // ── Map Section ────────────────────────────────────────────────────
@@ -636,76 +895,6 @@ class _SocialDetailViewState extends State<SocialDetailView> {
       ),
     ],
   );
-
-  Widget _emptyChart() => SizedBox(
-    height: 110.h,
-    child: Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.people_outline,
-              size: 32.sp, color: Colors.black26),
-          SizedBox(height: 4.h),
-          Text('No data yet',
-              style: TextStyle(
-                  fontSize: 11.sp, color: Colors.black38)),
-        ],
-      ),
-    ),
-  );
-
-  Widget _genderLegend(String label, Color color, int count) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(
-          width: 8.w,
-          height: 8.h,
-          decoration:
-          BoxDecoration(color: color, shape: BoxShape.circle)),
-      SizedBox(width: 3.w),
-      Text('$label $count',
-          style:
-          TextStyle(fontSize: 10.sp, color: Colors.black54)),
-    ],
-  );
-
-  Widget _ageGroupRow({
-    required String label,
-    required int pct,
-    required int count,
-    required Color color,
-  }) =>
-      Row(
-        children: [
-          SizedBox(
-            width: 36.w,
-            child: Text(label,
-                style:
-                TextStyle(fontSize: 11.sp, color: Colors.black54)),
-          ),
-          SizedBox(width: 4.w),
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4.r),
-              child: LinearProgressIndicator(
-                value: pct / 100,
-                minHeight: 18.h,
-                backgroundColor: color.withOpacity(0.25),
-                valueColor: AlwaysStoppedAnimation<Color>(color),
-              ),
-            ),
-          ),
-          SizedBox(width: 6.w),
-          SizedBox(
-            width: 22.w,
-            child: Text('$count',
-                style: TextStyle(
-                    fontSize: 11.sp,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.black87)),
-          ),
-        ],
-      );
 
   Widget _chipButton(String text, bool selected, VoidCallback onTap) =>
       GestureDetector(
@@ -1059,7 +1248,8 @@ class _PhotoViewerState extends State<_PhotoViewer> {
                   if (isIdentity) {
                     final size = MediaQuery.of(context).size;
                     _transformationController.value = Matrix4.identity()
-                      ..translate(-size.width * 0.75, -size.height * 0.75)
+                      ..translate(
+                          -size.width * 0.75, -size.height * 0.75)
                       ..scale(2.5);
                   } else {
                     _transformationController.value = Matrix4.identity();
@@ -1213,8 +1403,10 @@ class _DonutChartPainter extends CustomPainter {
       final sweepAngle = value * 2 * math.pi - gap;
       final midAngle = labelStart + sweepAngle / 2;
       final offset = Offset(
-        center.dx + (radius - strokeWidth / 2) * math.cos(midAngle),
-        center.dy + (radius - strokeWidth / 2) * math.sin(midAngle),
+        center.dx +
+            (radius - strokeWidth / 2) * math.cos(midAngle),
+        center.dy +
+            (radius - strokeWidth / 2) * math.sin(midAngle),
       );
       final tp = TextPainter(
         text: TextSpan(
@@ -1226,8 +1418,10 @@ class _DonutChartPainter extends CustomPainter {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas,
-          Offset(offset.dx - tp.width / 2, offset.dy - tp.height / 2));
+      tp.paint(
+          canvas,
+          Offset(offset.dx - tp.width / 2,
+              offset.dy - tp.height / 2));
       labelStart += sweepAngle + gap;
     }
   }

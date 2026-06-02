@@ -48,6 +48,11 @@ class SocialController extends GetxController with WidgetsBindingObserver {
   final RxMap<String, Map<String, dynamic>> socialMetaMap =
       <String, Map<String, dynamic>>{}.obs;
 
+  // ✅ NEW — demographics computed from /active-users API response
+  // Structure: { socialId: { 'gender': {'male': x, 'female': x, 'other': x}, 'age': {'18-24': x, ...} } }
+  final RxMap<String, Map<String, dynamic>> activeUserDemographics =
+      <String, Map<String, dynamic>>{}.obs;
+
   final RxList<Marker> mapMarkers = <Marker>[].obs;
   GoogleMapController? mapController;
 
@@ -86,6 +91,10 @@ class SocialController extends GetxController with WidgetsBindingObserver {
   String get _token => AuthService.to.token.value;
 
   bool isVenueLoading(String socialId) => venueLoadingId.value == socialId;
+
+  // ✅ Expose currently checked-in social id (null if none)
+  String? get currentCheckedInId =>
+      activeCheckInSocialId.value.isEmpty ? null : activeCheckInSocialId.value;
 
   // ── Lifecycle ─────────────────────────────────────────────────────
   @override
@@ -133,7 +142,6 @@ class SocialController extends GetxController with WidgetsBindingObserver {
     try {
       final res = await _provider.getActiveCheckIn(_token);
 
-      // 🔍 Full logging — share these logs so we can see exact server shape
       debugPrint('=== restoreActiveCheckIn ===');
       debugPrint('  success   : ${res.success}');
       debugPrint('  statusCode: ${res.statusCode}');
@@ -145,10 +153,8 @@ class SocialController extends GetxController with WidgetsBindingObserver {
         final raw = Map<String, dynamic>.from(res.data as Map);
         debugPrint('  data keys : ${raw.keys.toList()}');
 
-        // Handle any nesting shape the server might use
         Map<String, dynamic>? checkInMap;
         if (raw.containsKey('id') || raw.containsKey('social_id')) {
-          // Response IS the check-in object directly
           checkInMap = raw;
         } else if (raw['checkin'] is Map) {
           checkInMap = Map<String, dynamic>.from(raw['checkin'] as Map);
@@ -161,7 +167,6 @@ class SocialController extends GetxController with WidgetsBindingObserver {
         debugPrint('  resolved checkInMap: $checkInMap');
 
         if (checkInMap != null) {
-          // Handle any field name the server uses for social id
           final String? socialId =
           (checkInMap['social_id'] ??
               checkInMap['socialId'] ??
@@ -194,7 +199,6 @@ class SocialController extends GetxController with WidgetsBindingObserver {
         }
       }
 
-      // No active check-in found — clear everything
       activeCheckIn.value = null;
       activeCheckInSocialId.value = '';
       await _clearCheckInLocally();
@@ -320,13 +324,76 @@ class SocialController extends GetxController with WidgetsBindingObserver {
     }
   }
 
+  // ✅ UPDATED — now computes gender + age demographics from user list
   Future<void> fetchActiveUsers(String socialId) async {
     try {
       final res = await _provider.getActiveUsers(_token, socialId);
       if (res.success && res.data is Map) {
-        final users = (res.data['users'] as List?) ?? [];
+        final List<dynamic> users =
+            (res.data['users'] as List?) ?? [];
+
         activeUsers.value = users;
         activeUserMap[socialId] = users.length;
+
+        // ── Compute demographics client-side ──────────────────────
+        int male = 0, female = 0, other = 0;
+        int age1824 = 0, age2534 = 0, age3544 = 0, age45p = 0;
+        final now = DateTime.now();
+
+        for (final u in users) {
+          // Gender
+          final gender =
+          (u['gender'] as String? ?? '').toLowerCase().trim();
+          if (gender == 'male') {
+            male++;
+          } else if (gender == 'female') {
+            female++;
+          } else {
+            other++;
+          }
+
+          // Age from dob
+          final dobStr = u['dob'] as String?;
+          if (dobStr != null && dobStr.isNotEmpty) {
+            final dob = DateTime.tryParse(dobStr);
+            if (dob != null) {
+              int age = now.year - dob.year;
+              if (now.month < dob.month ||
+                  (now.month == dob.month && now.day < dob.day)) {
+                age--;
+              }
+              if (age >= 18 && age <= 24) {
+                age1824++;
+              } else if (age >= 25 && age <= 34) {
+                age2534++;
+              } else if (age >= 35 && age <= 44) {
+                age3544++;
+              } else if (age >= 45) {
+                age45p++;
+              }
+            }
+          }
+        }
+
+        // Store in map — live_crowd.dart will use this as fallback
+        activeUserDemographics[socialId] = {
+          'gender': {
+            'male': male.toDouble(),
+            'female': female.toDouble(),
+            'other': other.toDouble(),
+          },
+          'age': {
+            '18-24': age1824,
+            '25-34': age2534,
+            '35-44': age3544,
+            '45+': age45p,
+          },
+        };
+
+        debugPrint('✅ fetchActiveUsers [$socialId]'
+            ' → users:${users.length}'
+            ' male:$male female:$female other:$other'
+            ' 18-24:$age1824 25-34:$age2534 35-44:$age3544 45+:$age45p');
       }
     } catch (e) {
       debugPrint('Active users error: $e');
@@ -338,10 +405,10 @@ class SocialController extends GetxController with WidgetsBindingObserver {
   Future<bool> handleCheckIn(String socialId) async {
     if (venueLoadingId.value.isNotEmpty) return false;
 
-    // Already checked in here — do nothing (button is non-interactive in UI)
+    // Already checked in here — do nothing
     if (activeCheckInSocialId.value == socialId) return false;
 
-    // Checked in elsewhere — auto checkout first, then check in here
+    // Checked in elsewhere — silent checkout first, then check in here
     if (activeCheckInSocialId.value.isNotEmpty) {
       await doCheckOut(activeCheckInSocialId.value);
     }
@@ -365,14 +432,6 @@ class SocialController extends GetxController with WidgetsBindingObserver {
             CheckInModel.fromJson(res.data as Map<String, dynamic>);
         activeCheckInSocialId.value = socialId;
         await _saveCheckInLocally(socialId);
-        // Get.snackbar(
-        //   'Checked In! 🎉',
-        //   'You\'re now checked into this venue',
-        //   snackPosition: SnackPosition.TOP,
-        //   backgroundColor: const Color(0xFFE07A5F),
-        //   colorText: const Color(0xffffffff),
-        //   duration: const Duration(seconds: 2),
-        // );
         fetchActiveUsers(socialId);
         fetchSocialMeta(socialId);
         return true;
@@ -384,12 +443,9 @@ class SocialController extends GetxController with WidgetsBindingObserver {
             msg.contains('check out') ||
             msg.contains('checkout') ||
             msg.contains('another')) {
-          // Re-sync from server, checkout old venue, retry once
           await restoreActiveCheckIn();
 
-          if (activeCheckInSocialId.value == socialId) {
-            return false;
-          }
+          if (activeCheckInSocialId.value == socialId) return false;
 
           if (activeCheckInSocialId.value.isNotEmpty) {
             await doCheckOut(activeCheckInSocialId.value);
@@ -406,14 +462,6 @@ class SocialController extends GetxController with WidgetsBindingObserver {
                 CheckInModel.fromJson(retry.data as Map<String, dynamic>);
             activeCheckInSocialId.value = socialId;
             await _saveCheckInLocally(socialId);
-            Get.snackbar(
-              'Checked In! 🎉',
-              'You\'re now checked into this venue',
-              snackPosition: SnackPosition.TOP,
-              backgroundColor: const Color(0xFFE07A5F),
-              colorText: const Color(0xffffffff),
-              duration: const Duration(seconds: 2),
-            );
             fetchActiveUsers(socialId);
             fetchSocialMeta(socialId);
             return true;
@@ -455,10 +503,6 @@ class SocialController extends GetxController with WidgetsBindingObserver {
         await _clearCheckInLocally();
         fetchSocialMeta(socialId);
 
-        // Find the social model to pass as argument
-        final socialModel = socials.firstWhereOrNull((s) => s.id == socialId)
-            ?? nearbySocials.firstWhereOrNull((s) => s.id == socialId);
-
         Get.snackbar(
           'Checked Out',
           'See you next time!',
@@ -467,22 +511,9 @@ class SocialController extends GetxController with WidgetsBindingObserver {
           colorText: const Color(0xffffffff),
           duration: const Duration(seconds: 2),
         );
-
-        await Future.delayed(const Duration(milliseconds: 500));
-
-        if (socialModel != null) {
-          fetchSocialById(socialId);
-          fetchActiveUsers(socialId);
-          Get.offNamedUntil(
-            Routes.social,
-                (route) => route.settings.name == Routes.BottomNavView,
-            arguments: socialModel,
-          );
-        }
       } else {
         final msg = res.message.toLowerCase();
         debugPrint('  checkout failed msg: $msg');
-        // Any failure means there's no active session — clear local state
         activeCheckIn.value = null;
         activeCheckInSocialId.value = '';
         await _clearCheckInLocally();

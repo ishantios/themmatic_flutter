@@ -51,7 +51,9 @@ class CustomCameraScreen extends StatefulWidget {
 }
 
 class _CustomCameraScreenState extends State<CustomCameraScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
+  // ✅ FIX: Added WidgetsBindingObserver to handle app lifecycle changes
+
   late CameraController _cameraController;
   bool _isCameraReady = false;
   int _selectedCameraIndex = 0;
@@ -70,9 +72,13 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
   // Minimum seconds before allowing stop
   static const int _minRecordSeconds = 2;
 
+  // ✅ FIX: Track foreground state to avoid re-init when not needed
+  bool _isInForeground = true;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this); // ✅ FIX: Register lifecycle observer
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _initCamera(_selectedCameraIndex);
 
@@ -88,12 +94,27 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this); // ✅ FIX: Unregister observer
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _recordingTimer?.cancel();
     _captureAnimController.dispose();
-    // ✅ FIX: Safely dispose camera with a small delay to let buffers flush
     _safeDisposeCamera();
     super.dispose();
+  }
+
+  // ✅ FIX: Handle app lifecycle — release surface on pause, reattach on resume
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_isCameraReady) return;
+
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      _isInForeground = false;
+      _safeDisposeCamera(); // Release the surface
+    } else if (state == AppLifecycleState.resumed && !_isInForeground) {
+      _isInForeground = true;
+      _initCamera(_selectedCameraIndex); // Reattach surface
+    }
   }
 
   Future<void> _safeDisposeCamera() async {
@@ -101,11 +122,16 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
       if (_isCameraReady) {
         if (_isRecording) {
           await _cameraController.stopVideoRecording();
+          if (mounted) setState(() => _isRecording = false);
+          _recordingTimer?.cancel();
         }
         await _cameraController.dispose();
       }
     } catch (e) {
       debugPrint('Camera dispose error (safe): $e');
+    } finally {
+      // ✅ FIX: Always reset _isCameraReady in finally so UI stays consistent
+      if (mounted) setState(() => _isCameraReady = false);
     }
   }
 
@@ -127,14 +153,25 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
 
     try {
       await controller.initialize();
+
+      // ✅ FIX: Guard against widget disposal during async gap
+      if (!mounted) {
+        controller.dispose();
+        return;
+      }
+
       await controller.setFlashMode(_flashMode);
-      if (mounted) setState(() => _isCameraReady = true);
+      setState(() => _isCameraReady = true);
+    } on CameraException catch (e) {
+      debugPrint('Camera init CameraException [${e.code}]: ${e.description}');
     } catch (e) {
       debugPrint('Camera init error: $e');
     }
   }
 
   Future<void> _flipCamera() async {
+    // ✅ FIX: Guard flip while recording to prevent surface corruption
+    if (_isRecording) return;
     _selectedCameraIndex = (_selectedCameraIndex + 1) % widget.cameras.length;
     await _initCamera(_selectedCameraIndex);
   }
@@ -143,7 +180,13 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
     final modes = [FlashMode.off, FlashMode.auto, FlashMode.always];
     final next = modes[(modes.indexOf(_flashMode) + 1) % modes.length];
     setState(() => _flashMode = next);
-    if (_isCameraReady) await _cameraController.setFlashMode(next);
+    if (_isCameraReady) {
+      try {
+        await _cameraController.setFlashMode(next);
+      } catch (e) {
+        debugPrint('Flash toggle error: $e');
+      }
+    }
   }
 
   IconData get _flashIcon {
@@ -234,18 +277,28 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
         children: [
           // ── Camera preview ────────────────────────────────────────────────
           if (_isCameraReady)
-            ClipRect(
-              child: OverflowBox(
-                alignment: Alignment.center,
-                child: FittedBox(
-                  fit: BoxFit.cover,
-                  child: SizedBox(
-                    width: _cameraController.value.previewSize!.height,
-                    height: _cameraController.value.previewSize!.width,
-                    child: CameraPreview(_cameraController),
+          // ✅ FIX: Wrapped in LayoutBuilder + null-safe previewSize access
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final previewSize = _cameraController.value.previewSize;
+                if (previewSize == null) {
+                  return const Center(
+                      child: CircularProgressIndicator(color: Colors.white));
+                }
+                return ClipRect(
+                  child: OverflowBox(
+                    alignment: Alignment.center,
+                    child: FittedBox(
+                      fit: BoxFit.cover,
+                      child: SizedBox(
+                        width: previewSize.height,
+                        height: previewSize.width,
+                        child: CameraPreview(_cameraController),
+                      ),
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
             )
           else
             const Center(
@@ -280,7 +333,8 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
                               width: 7.w,
                               height: 7.w,
                               decoration: const BoxDecoration(
-                                  color: Colors.white, shape: BoxShape.circle),
+                                  color: Colors.white,
+                                  shape: BoxShape.circle),
                             ),
                             SizedBox(width: 5.w),
                             Text(
@@ -319,8 +373,8 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
                         padding: EdgeInsets.only(bottom: 8.h),
                         child: Text(
                           'Hold for at least $_minRecordSeconds seconds...',
-                          style:
-                          TextStyle(color: Colors.white70, fontSize: 12.sp),
+                          style: TextStyle(
+                              color: Colors.white70, fontSize: 12.sp),
                         ),
                       ),
                     Padding(
@@ -744,7 +798,8 @@ class _StoryPreviewScreenState extends State<StoryPreviewScreen> {
                             borderRadius: BorderRadius.circular(30.r),
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(0xFF2F5D62).withOpacity(0.45),
+                                color: const Color(0xFF2F5D62)
+                                    .withOpacity(0.45),
                                 blurRadius: 16,
                                 offset: const Offset(0, 6),
                               ),

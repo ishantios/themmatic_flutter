@@ -186,7 +186,21 @@ class SocialProvider {
     final response = await http
         .get(uri, headers: _authHeaders(token))
         .timeout(const Duration(seconds: 30));
-    return _handleResponse(response);
+
+    dynamic body;
+    try {
+      body = jsonDecode(response.body);
+    } catch (_) {
+      body = {};
+    }
+
+    // ✅ Yeh API root level pe data deta hai, 'data' wrapper nahi hai
+    return SocialApiResponse(
+      success: response.statusCode >= 200 && response.statusCode < 300,
+      data: body,        // ← body['data'] nahi, poora body
+      message: '',
+      statusCode: response.statusCode,
+    );
   }
 
   /// GET /api/v1/socials?search=&category_id=

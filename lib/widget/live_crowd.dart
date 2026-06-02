@@ -10,8 +10,9 @@ Widget liveCrowdCard(String socialId) {
   final sc = Get.find<SocialController>();
 
   return Obx(() {
-    final meta = sc.socialMetaMap[socialId];
-    final isLoading = meta == null && sc.isMetaLoading.value;
+    final meta      = sc.socialMetaMap[socialId];
+    final computed  = sc.activeUserDemographics[socialId];
+    final isLoading = meta == null && computed == null && sc.isMetaLoading.value;
 
     // ── Loading State ──────────────────────────────────────────────
     if (isLoading) {
@@ -27,21 +28,27 @@ Widget liveCrowdCard(String socialId) {
 
     // ── Parse Meta ────────────────────────────────────────────────
     final liveActivity = meta?['live_activity'] as Map<String, dynamic>? ?? {};
-    final demographics = meta?['demographics'] as Map<String, dynamic>? ?? {};
     final peakTimes    = meta?['peak_times']   as Map<String, dynamic>? ?? {};
 
-    // Active users — prefer per-venue map, fallback to meta
     final int totalActive = sc.activeUserMap[socialId]
         ?? (liveActivity['active_users'] as int? ?? 0);
 
+    final metaDemographics = meta?['demographics'] as Map<String, dynamic>?;
+
     // Gender
-    final genderDist = demographics['gender_distribution'] as Map<String, dynamic>? ?? {};
+    final metaGender     = metaDemographics?['gender_distribution'] as Map<String, dynamic>?;
+    final computedGender = computed?['gender'] as Map<String, dynamic>?;
+    final genderDist     = metaGender ?? computedGender ?? {};
+
     final double male   = (genderDist['male']   as num?)?.toDouble() ?? 0;
     final double female = (genderDist['female'] as num?)?.toDouble() ?? 0;
     final double other  = (genderDist['other']  as num?)?.toDouble() ?? 0;
 
     // Age groups
-    final ageGroupsMap = demographics['age_groups'] as Map<String, dynamic>? ?? {};
+    final metaAge      = metaDemographics?['age_groups'] as Map<String, dynamic>?;
+    final computedAge  = computed?['age'] as Map<String, dynamic>?;
+    final ageGroupsMap = metaAge ?? computedAge ?? {};
+
     final int age1824 = (ageGroupsMap['18-24'] as num?)?.toInt() ?? 0;
     final int age2534 = (ageGroupsMap['25-34'] as num?)?.toInt() ?? 0;
     final int age3544 = (ageGroupsMap['35-44'] as num?)?.toInt() ?? 0;
@@ -56,6 +63,7 @@ Widget liveCrowdCard(String socialId) {
     final String busiestHour = peakTimes['busiest_hour'] as String? ?? '';
 
     final bool hasGenderData = (male + female + other) > 0;
+    final bool hasAgeData    = totalInGroups > 0;
 
     return Container(
       decoration: BoxDecoration(
@@ -178,25 +186,39 @@ Widget liveCrowdCard(String socialId) {
                                 sections: [
                                   _section(female,
                                       const Color(0xFFEBBAB5)),
-                                  _section(
-                                      other, const Color(0xFFA6ADCF)),
-                                  _section(
-                                      male, const Color(0xFF98C1C9)),
+                                  _section(other,
+                                      const Color(0xFFA6ADCF)),
+                                  _section(male,
+                                      const Color(0xFF98C1C9)),
                                 ],
                               ),
                             )
                                 : Center(
-                              child: Text(
-                                'No data',
-                                style: TextStyle(
-                                    fontSize: 11.sp,
-                                    color: Colors.black38),
+                              child: Column(
+                                mainAxisAlignment:
+                                MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.people_outline,
+                                      size: 28.sp,
+                                      color: Colors.black12),
+                                  SizedBox(height: 6.h),
+                                  Text(
+                                    'Waiting for\ncheck-ins...',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 9.sp,
+                                      color: Colors.black26,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
                           SizedBox(height: 8.h),
                           Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            mainAxisAlignment:
+                            MainAxisAlignment.spaceEvenly,
                             children: [
                               _legendDot(
                                   const Color(0xFF98C1C9), "Male"),
@@ -221,12 +243,8 @@ Widget liveCrowdCard(String socialId) {
                           Text("Age Groups",
                               style: TextStyle(fontSize: 13.sp)),
                           SizedBox(height: 12.h),
-                          totalInGroups == 0
-                              ? Text('No data',
-                              style: TextStyle(
-                                  fontSize: 11.sp,
-                                  color: Colors.black38))
-                              : Column(
+                          hasAgeData
+                              ? Column(
                             children: [
                               _ageBar(
                                   "18-24",
@@ -251,6 +269,21 @@ Widget liveCrowdCard(String socialId) {
                                   "${pct(age45p)}%",
                                   "$age45p",
                                   const Color(0xFF8E7B9E)),
+                            ],
+                          )
+                              : Column(
+                            children: [
+                              _emptyAgeBar("18-24",
+                                  const Color(0xFF5D8289)),
+                              SizedBox(height: 8.h),
+                              _emptyAgeBar("25-34",
+                                  const Color(0xFF5D7B87)),
+                              SizedBox(height: 8.h),
+                              _emptyAgeBar("35-44",
+                                  const Color(0xFF6C7396)),
+                              SizedBox(height: 8.h),
+                              _emptyAgeBar(
+                                  "45+", const Color(0xFF8E7B9E)),
                             ],
                           ),
                         ],
@@ -293,8 +326,6 @@ Widget liveCrowdCard(String socialId) {
                       ),
                       elevation: 0,
                     ),
-                    // ── FIXED: sc.socials + Routes.social ──
-                    // onPressed: () => Get.toNamed(Routes.discover),
                     onPressed: () {
                       final socialModel = sc.socials
                           .firstWhereOrNull((s) => s.id == socialId);
@@ -350,9 +381,10 @@ Widget _legendDot(Color color, String label) {
 
 PieChartSectionData _section(double val, Color col) {
   return PieChartSectionData(
-    value: val,
+    value: val > 0 ? val : 0.001,
     color: col,
     radius: 30.r,
+    showTitle: val > 0,
     title: val > 0 ? "${val.toInt()}" : '',
     titleStyle: TextStyle(
       fontSize: 12.sp,
@@ -398,6 +430,48 @@ Widget _ageBar(String label, String percent, String count, Color color) {
                     style: TextStyle(
                         fontSize: 8.sp, fontWeight: FontWeight.bold)),
               ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+// ── Empty age bar — faded style jab data nahi ────────────────────────────────
+Widget _emptyAgeBar(String label, Color color) {
+  return ClipRRect(
+    borderRadius: BorderRadius.circular(10.r),
+    child: Row(
+      children: [
+        Expanded(
+          flex: 4,
+          child: Container(
+            padding: EdgeInsets.symmetric(vertical: 8.h),
+            color: color.withOpacity(0.3),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              style: TextStyle(
+                color: Colors.white70,
+                fontSize: 8.sp,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          flex: 6,
+          child: Container(
+            padding: EdgeInsets.symmetric(vertical: 8.h),
+            color: color.withOpacity(0.08),
+            alignment: Alignment.center,
+            child: Text(
+              '—',
+              style: TextStyle(
+                fontSize: 8.sp,
+                color: Colors.black26,
+              ),
             ),
           ),
         ),
