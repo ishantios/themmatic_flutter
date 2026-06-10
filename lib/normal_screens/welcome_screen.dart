@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../auth_screens/login_screen.dart';
 import '../theme/app_style.dart';
+import 'home/active/home_screen.dart';
 
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
@@ -52,9 +53,12 @@ class _WelcomeScreenState extends State<WelcomeScreen>
         curve: Curves.easeInOut,
       );
     } else {
-      Navigator.push(
+      Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        MaterialPageRoute(builder: (_) => const HomeScreen()),
+      // Navigator.push(
+      //   context,
+      //   MaterialPageRoute(builder: (_) => const LoginScreen()),
       );
     }
   }

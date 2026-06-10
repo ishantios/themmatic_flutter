@@ -1,27 +1,55 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:thematic_events/api_services.dart';
+import 'package:thematic_events/data/pref_services.dart';
+import 'package:thematic_events/normal_screens/home/active/home_screen.dart';
 import '../../../theme/app_style.dart';
+import '../../../utils/app_textstyle.dart' show AppTextStyles;
 import 'contact_us_screen.dart';
 import 'delete_account_screen.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   final VoidCallback onBack;
 
   const SettingsScreen({super.key, required this.onBack});
 
   static const _menuItems = [
-    'Change Password',
     'About Us',
     'Contact Us',
     'Term & Conditions',
     'Privacy Policy',
     'FAQ',
-    'Invite Friends',
     'Delete Account',
     'Write a Review',
     'Rate on App Store',
     'Share',
   ];
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+
+  String? userImage;
+  String? userName;
+
+  @override
+  void initState() {
+    super.initState();
+    loadDataInit();
+  }
+
+  Future<void> loadDataInit() async
+  {
+    final image = await PrefService.getImage();
+    final name = await PrefService.getName();
+    setState(() {
+      userImage = image;
+      userName = name;
+    });
+  }
 
   bool isDark(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark;
@@ -43,7 +71,7 @@ class SettingsScreen extends StatelessWidget {
               child: Row(
                 children: [
                   GestureDetector(
-                    onTap: onBack,
+                    onTap: widget.onBack,
                     child: Icon(
                       Icons.arrow_back_ios_new,
                       color: dark ? Colors.white : AppStyle.brownDark,
@@ -53,9 +81,7 @@ class SettingsScreen extends StatelessWidget {
                   const SizedBox(width: 10),
                   Text(
                     'Settings',
-                    style: GoogleFonts.cormorant(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w600,
+                    style: AppTextStyles.heading(
                       color: dark ? Colors.white : AppStyle.black,
                     ),
                   ),
@@ -68,29 +94,47 @@ class SettingsScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 5, 20, 25),
               child: Row(
                 children: [
-                  Container(
-                    width: 55,
-                    height: 55,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: dark
-                            ? Colors.grey.shade700
-                            : AppStyle.primaryLight,
-                        width: 1.5,
-                      ),
-                    ),
+                  CircleAvatar(
+                    radius: 24,
+                    backgroundColor: AppStyle.primary,
                     child: ClipOval(
-                      child: Image.asset(
-                        'assets/images/profile_couple.png',
+                      child: (userImage != null && userImage!.isNotEmpty)
+                          ? CachedNetworkImage(
+                        imageUrl: userImage!,
+                        width: 48,
+                        height: 48,
                         fit: BoxFit.cover,
+
+                        /// 🔄 LOADER
+                        placeholder: (context, url) => const Center(
+                          child: SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+
+                        /// ❌ ERROR / FALLBACK
+                        errorWidget: (context, url, error) => const Icon(
+                          Icons.camera_alt,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                      )
+                          : const Icon(
+                        Icons.camera_alt,
+                        color: Colors.white,
+                        size: 18,
                       ),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Text(
-                    'Ashish Trivedi',
-                    style: GoogleFonts.cormorant(
+                    userName!,
+                    style: AppTextStyles.base(
                       fontSize: 20,
                       fontWeight: FontWeight.w600,
                       color: dark ? Colors.white : AppStyle.primary,
@@ -104,9 +148,9 @@ class SettingsScreen extends StatelessWidget {
             Expanded(
               child: ListView.builder(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: _menuItems.length,
+                itemCount: SettingsScreen._menuItems.length,
                 itemBuilder: (context, index) {
-                  final item = _menuItems[index];
+                  final item = SettingsScreen._menuItems[index];
 
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 12),
@@ -153,12 +197,10 @@ class SettingsScreen extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 item,
-                                style: GoogleFonts.cormorant(
+                                style: AppTextStyles.base(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w500,
-                                  color: dark
-                                      ? Colors.white
-                                      : AppStyle.black,
+                                  color: dark ? Colors.white : AppStyle.black,
                                 ),
                               ),
                             ),
@@ -181,7 +223,16 @@ class SettingsScreen extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 40),
               child: GestureDetector(
-                onTap: () {},
+                onTap: () async {
+                  await AuthApi().logout();
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (_) =>  HomeScreen()),
+                    // Navigator.push(
+                    //   context,
+                    //   MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  );
+                },
                 child: Container(
                   width: double.infinity,
                   height: 54,
@@ -192,11 +243,10 @@ class SettingsScreen extends StatelessWidget {
                   alignment: Alignment.center,
                   child: Text(
                     'Logout',
-                    style: GoogleFonts.cormorant(
-                      fontSize: 18,
+                    style: AppTextStyles.base(fontSize: 18,
                       fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
+                      color: Colors.white,),
+
                   ),
                 ),
               ),

@@ -13,7 +13,17 @@ dependencies:
   cupertino_icons: ^1.0.6
   google_fonts: ^8.0.2
   flutter_screenutil: ^5.9.3
-  image_picker: ^1.0.4
+  image_picker: ^1.2.1
+  shared_preferences: ^2.5.5
+  cached_network_image: ^3.4.1
+  connectivity_plus: ^7.1.1
+  video_player: ^2.11.1
+  intl: ^0.20.2
+  pin_code_fields: ^9.3.0
+  record: ^6.2.0
+  audioplayers: ^6.6.0
+  url_launcher: ^6.3.2
+  pusher_channels_flutter: ^2.6.0
 
 dev_dependencies:
   flutter_test:
@@ -84,3 +94,19 @@ flutter:
     - assets/images/customer-service 1.png
     - assets/images/download-pdf 1.png
     - assets/images/group 2.png
+
+  fonts:
+    - family: AirbnbCereal
+      fonts:
+        - asset: assets/font/AirbnbCereal_W_Lt.otf
+          weight: 200
+        - asset: assets/font/AirbnbCereal_W_Bk.otf
+          weight: 400
+        - asset: assets/font/AirbnbCereal_W_Md.otf
+          weight: 500
+        - asset: assets/font/AirbnbCereal_W_Blk.otf
+          weight: 600
+        - asset: assets/font/AirbnbCereal_W_Bd.otf
+          weight: 700
+        - asset: assets/font/AirbnbCereal_W_XBd.otf
+          weight: 900

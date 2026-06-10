@@ -29,24 +29,23 @@ class AppStyle {
   /// 🔤 FONTS (Titles)
   static TextStyle titleStyle({
     Color color = brownDark,
-    String fontFamily = 'Playfair Display',
+    String fontFamily = 'AirbnbCereal',
     double fontSize = 38, // ✅ ADD THIS
     FontWeight fontWeight = FontWeight.w600,
   }) {
-    return GoogleFonts.getFont(
-      fontFamily,
+    return  TextStyle(
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,
-      height: 1.2,
+      fontFamily: fontFamily,
     );
   }
 
   /// 🔤 SUBTITLE
   static TextStyle subtitleStyle({
     Color color = primary,
-    String fontFamily = 'Playfair Display',
-    double fontSize = 20, // ✅ ADD THIS
+    String fontFamily = 'AirbnbCereal',
+    double fontSize = 20,
     FontWeight fontWeight = FontWeight.w600,
   }) {
     return TextStyle(
@@ -64,5 +63,6 @@ class AppStyle {
     fontWeight: FontWeight.bold,
     color: Colors.white,
     letterSpacing: 1.2,
+    fontFamily: 'AirbnbCereal',
   );
 }

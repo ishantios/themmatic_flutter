@@ -1,15 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:thematic_events/api_services.dart';
+import 'package:thematic_events/data/models/component_model.dart';
+import 'package:thematic_events/data/models/wedding_plan_data.dart';
 import 'package:thematic_events/normal_screens/home/active/home_screen.dart';
+import 'package:thematic_events/utils/app_textstyle.dart';
 
 class Step2Screen extends StatefulWidget {
-  final VoidCallback onNext;
+  final Function(WeddingPlanData data) onNext;
+  final WeddingPlanData initialData;
   final VoidCallback onBack;
+  final ComponentModel? componentModel;
 
   const Step2Screen({
     super.key,
     required this.onNext,
     required this.onBack,
+    required this.initialData,
+    this.componentModel,
   });
 
   @override
@@ -22,54 +30,91 @@ class _Step2ScreenState extends State<Step2Screen> {
   static const card = Color(0xFFFEF7FB);
   static const chip = Color(0xFFF5E6EF);
 
-  String selectedTime = "Evening";
-  int guest = 250;
-  String selectedTheme = "Bollywood";
 
-  final themes = ["Royal", "Bollywood", "Floral", "LED Stage"];
 
-  final Map<String, bool> entertainment = {
-    "Anchor": true,
-    "Choreographer": true,
-    "Singer": false,
-    "Dj": false,
-  };
+  List<String> get functions => widget.initialData.functions;
 
-  final Map<String, bool> activities = {
-    "Couple Entry Performance": true,
-    "Family Dance": false,
-    "Games": false,
-  };
+  late WeddingPlanData plan;
 
-  final List<String> functions = [
-    "Haldi",
-    "Mehandi",
-    "Sangeet",
-    "Cocktail",
-    "Reception",
-    "Ganesh Poojan"
-  ];
+  List<FunctionPlan> functionPlans = [];
+  int selectedIndex = 0;
 
-  final Set<String> selectedFunctions = {};
+  Map<String, bool> entertainmentMap = {};
+  Map<String, bool> activitiesMap = {};
+  List<String> themes = [];
 
-  TextStyle txt(double s,
-      {FontWeight w = FontWeight.w400}) =>
-      GoogleFonts.cormorant(
-        fontSize: s,
-        fontWeight: w,
-        color: const Color(0xff725C64),
-      );
 
-  TextStyle txtPrime(double size,
-      {FontWeight weight = FontWeight.w400,
-        Color color = Colors.black}) {
-    return GoogleFonts.cormorant(
-      fontSize: size,
-      fontWeight: weight,
-      color: primary,
-    );
+
+  @override
+  void initState() {
+    super.initState();
+    plan = widget.initialData;
+
+    if (plan.functionPlans != null && plan.functionPlans!.isNotEmpty) {
+      functionPlans = List.from(plan.functionPlans!); // ✅ EDIT MODE
+    } else {
+      functionPlans = plan.functions
+          .map((f) => FunctionPlan(functionName: f))
+          .toList();
+    }
+
+    setComponentData();
+  }
+  void setComponentData() {
+    final data = widget.componentModel?.data;
+
+    if (data != null) {
+      entertainmentMap = {
+        for (var e in data.entertainments) e.name: false
+      };
+
+      activitiesMap = {
+        for (var e in data.activities) e.name: false
+      };
+
+      themes = data.themes.map((e) => e.name).toList();
+    }
   }
 
+  FunctionPlan get currentPlan => functionPlans[selectedIndex];
+
+  // TextStyle txt(double s, {FontWeight w = FontWeight.w400}) =>
+  //     GoogleFonts.cormorant(
+  //       fontSize: s,
+  //       fontWeight: w,
+  //       color: const Color(0xff725C64),
+  //     );
+
+  // TextStyle txtPrime(double size,
+  //     {FontWeight weight = FontWeight.w400}) =>
+  //     GoogleFonts.cormorant(
+  //       fontSize: size,
+  //       fontWeight: weight,
+  //       color: primary,
+  //     );
+
+  double get progressValue {
+    if (functionPlans.isEmpty) return 0.2;
+
+    int completed = 0;
+
+    for (var fp in functionPlans) {
+      final isDone =
+          fp.time != null &&
+              fp.guest != null &&
+              fp.guest! > 0 &&
+              fp.theme != null &&
+              fp.entertainments.isNotEmpty &&
+              fp.activities.isNotEmpty;
+
+      if (isDone) completed++;
+    }
+
+    final perFunction = 0.7 / functionPlans.length;
+
+    return 0.2 + (completed * perFunction);
+  }
+  int get progressPercent => (progressValue * 100).toInt();
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -79,11 +124,10 @@ class _Step2ScreenState extends State<Step2Screen> {
           padding:
           const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           child: Column(
-            crossAxisAlignment:
-            CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-
-              Row(
+              /// HEADER
+                            Row(
                 children: [
                   GestureDetector(
                     onTap: widget.onBack,
@@ -95,119 +139,112 @@ class _Step2ScreenState extends State<Step2Screen> {
                     child: Text(
                       "Create Your Wedding Plan",
                       textAlign: TextAlign.center,
-                      style: txt(22, w: FontWeight.w600),
+                      style: AppTextStyles.txt(22, weight: FontWeight.w600),
                     ),
                   ),
                   const SizedBox(width: 20),
                 ],
               ),
-              const SizedBox(height: 10),
+
+
+              const SizedBox(height: 20),
               StepIndicator(
                 currentStep: 2,
                 onStepTapped: (step) {
                   if (step == 1) widget.onBack();
                 },
               ),
-
               const SizedBox(height: 20),
+              /// FUNCTION SELECTOR
               SizedBox(
-                height: 26,
-                child: SingleChildScrollView(
+                height: 30,
+                child: ListView.builder(
                   scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: functions.map((function) {
-                      final isSelected = selectedFunctions.contains(function);
+                  itemCount: functions.length,
+                  itemBuilder: (_, index) {
+                    final isSelected = selectedIndex == index;
 
-                      return GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            if (isSelected) {
-                              selectedFunctions.remove(function);
-                            } else {
-                              selectedFunctions.add(function);
-                            }
-                          });
-                        },
-                        child: Container(
-                          margin: const EdgeInsets.only(right: 10),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
+                    return GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          selectedIndex = index;
+                        });
+                      },
+                      child: Container(
+                        margin: const EdgeInsets.only(right: 10),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: isSelected ? primary : chip,
+                          borderRadius: BorderRadius.circular(25),
+                        ),
+                        child: Text(
+                          functions[index],
+                          style: TextStyle(
                             color: isSelected
-                                ? const Color(0xFFE85C73)
-                                : Color(0xffF5E6EF),
-                            borderRadius: BorderRadius.circular(25),
-
-                          ),
-                          child: Text(
-                            function,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: isSelected
-                                  ? Colors.white
-                                  : Color(0xff725C64),
-                              fontWeight: FontWeight.w500,
-                            ),
+                                ? Colors.white
+                                : const Color(0xff725C64),
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
-                      );
-                    }).toList(),
-                  ),
+                      ),
+                    );
+                  },
                 ),
               ),
+
               const SizedBox(height: 20),
-              /// COUPLE CARD
               _card(
                 Row(
                   children: [
-                    const CircleAvatar(
+                    CircleAvatar(
                       radius: 24,
-                      backgroundImage: AssetImage(
-                          "assets/images/profile_couple.png"),
+                      backgroundColor: Colors.grey.shade200,
+                      backgroundImage: plan.image != null
+                          ? FileImage(plan.image!) as ImageProvider
+                          : (plan.imageUrl != null && plan.imageUrl!.isNotEmpty)
+                          ? NetworkImage(plan.imageUrl!)
+                          : null,
+                      child: (plan.image == null &&
+                          (plan.imageUrl == null || plan.imageUrl!.isEmpty))
+                          ? const Icon(Icons.person, color: Colors.grey)
+                          : null,
                     ),
                     const SizedBox(width: 12),
                     Column(
                       crossAxisAlignment:
                       CrossAxisAlignment.start,
                       children: [
-                        Text("Ashish & Riya",
-                            style: txt(18,
-                                w: FontWeight.w600,)),
+                        Text("${plan.groomName} & ${plan.brideName}",
+                            style: AppTextStyles.txt(18,
+                              weight: FontWeight.w600,)),
                         Text(
-                            "Wedding , Jaipur 25 , May 2025",
-                            style: txt(16, w: FontWeight.w500,)),
+                            "Wedding , ${plan.city} & ${plan.date}",
+                            style: AppTextStyles.txt(16, weight: FontWeight.w500,)),
                       ],
                     ),
                   ],
                 ),
               ),
-
               const SizedBox(height: 14),
 
               /// PROGRESS
               _card(
                 Column(
-                  crossAxisAlignment:
-                  CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                        "Wedding Planning – 60% Complete",
-                        style: txt(16,
-                            w: FontWeight.w600)),
+                      "Wedding Planning – $progressPercent% Complete",
+                      style: AppTextStyles.txt(16, weight: FontWeight.w600),
+                    ),
                     const SizedBox(height: 8),
                     ClipRRect(
-                      borderRadius:
-                      BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(6),
                       child: LinearProgressIndicator(
-                        value: 0.6,
+                        value: progressValue,
                         minHeight: 6,
-                        backgroundColor:
-                        Colors.grey.shade300,
-                        valueColor:
-                        const AlwaysStoppedAnimation(
-                            primary),
+                        backgroundColor: Colors.grey.shade300,
+                        valueColor: const AlwaysStoppedAnimation(primary),
                       ),
                     ),
                   ],
@@ -215,10 +252,9 @@ class _Step2ScreenState extends State<Step2Screen> {
               ),
 
               const SizedBox(height: 20),
-
               Text("Select Function",
-                  style: txt(24,
-                      w: FontWeight.w800)),
+                  style: AppTextStyles.txt(24,
+                      weight: FontWeight.w800)),
 
               const SizedBox(height: 12),
 
@@ -242,33 +278,26 @@ class _Step2ScreenState extends State<Step2Screen> {
               )),
 
               const SizedBox(height: 12),
-
-              /// THEME (FIXED)
+              /// THEME
               _row(
                 "Theme Preference",
                 Expanded(
                   child: SizedBox(
                     height: 30,
-                    child: ListView.separated(
-                      scrollDirection:
-                      Axis.horizontal,
-                      itemCount: themes.length,
-                      separatorBuilder:
-                          (_, __) =>
-                      const SizedBox(
-                          width: 6),
-                      itemBuilder:
-                          (context, index) {
-                        final t = themes[index];
-                        final selected =
-                            t == selectedTheme;
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: themes.map((t) {
+                        final selected = currentPlan.theme == t;
 
                         return GestureDetector(
-                          onTap: () =>
-                              setState(() =>
-                              selectedTheme =
-                                  t),
+                          onTap: () {
+                            setState(() {
+                              functionPlans[selectedIndex] =
+                                  currentPlan.copyWith(theme: t);
+                            });
+                          },
                           child: Container(
+                            margin: EdgeInsets.only(right: 6),
                             padding:
                             const EdgeInsets.symmetric(horizontal: 12),
                             alignment:
@@ -283,66 +312,53 @@ class _Step2ScreenState extends State<Step2Screen> {
                                   .circular(
                                   4),
                             ),
-                            child: Text(
-                              t,
-                              style: txt(12,
-                                  w: FontWeight
-                                      .w500)
-                                  .copyWith(
-                                color: selected
-                                    ? Colors.white
-                                    : const Color(0xff725C64)
+                            child: Center(
+                              child: Text(
+                                t,
+                                style: AppTextStyles.txt(12,
+                                    weight: FontWeight
+                                        .w500)
+                                    .copyWith(
+                                    color: selected
+                                        ? Colors.white
+                                        : const Color(0xff725C64)
+                                ),
                               ),
                             ),
                           ),
                         );
-                      },
+                      }).toList(),
                     ),
                   ),
                 ),
               ),
 
-              const SizedBox(height: 12),
-
-
-              _checkboxCard(
-                  "Entertainment", entertainment),
-
-              const SizedBox(height: 12),
-
-              /// ACTIVITIES
-              _checkboxCard(
-                  "Activities", activities),
+              _checkboxCard("Entertainment", entertainmentMap, true),
+              _checkboxCard("Activities", activitiesMap, false),
 
               const SizedBox(height: 20),
 
               GestureDetector(
-                onTap: widget.onNext,
+                onTap: _validateAndProceed,
                 child: Container(
                   height: 55,
                   decoration: BoxDecoration(
-                    borderRadius:
-                    BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(14),
                     gradient: const LinearGradient(
                       colors: [
                         Color(0xFFF76482),
                         Color(0xFFFC8AA0),
-                        Color(0xFFFC8AA0),
-                        Color(0xFFF76482),
                       ],
                     ),
                   ),
                   alignment: Alignment.center,
                   child: Text(
                     "Save & Continue",
-                    style: txt(20,
-                        w: FontWeight.w800)
-                        .copyWith(
-                        color: Colors.white),
+                    style: AppTextStyles.txt(20, weight: FontWeight.w800)
+                        .copyWith(color: Colors.white),
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
             ],
           ),
         ),
@@ -350,7 +366,238 @@ class _Step2ScreenState extends State<Step2Screen> {
     );
   }
 
-  /// CARD
+  /// VALIDATION
+  Future<void> _validateAndProceed() async {
+    for (var fp in functionPlans) {
+      if (fp.time == null) {
+        _showSnack("Select time for ${fp.functionName}");
+        return;
+      }
+      if (fp.guest == null || fp.guest! <= 0) {
+        _showSnack("Enter guest for ${fp.functionName}");
+        return;
+      }
+      if (fp.theme == null) {
+        _showSnack("Select theme for ${fp.functionName}");
+        return;
+      }
+      if (fp.entertainments.isEmpty) {
+        _showSnack("Select entertainment for ${fp.functionName}");
+        return;
+      }
+      if (fp.activities.isEmpty) {
+        _showSnack("Select activities for ${fp.functionName}");
+        return;
+      }
+    }
+    try {
+      final res = await AuthApi().planStep2(plan.planId!,functionPlans);
+
+      if (res['status'] == true) {
+        widget.onNext(
+          widget.initialData.copyWith(
+            functionPlans: functionPlans,
+          ),
+        );
+      } else {
+        _showSnack(res['message']);
+      }
+    } catch (e) {
+      _showSnack("Step 2 failed");
+    }
+  }
+
+  void _showSnack(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg)),
+    );
+  }
+
+  /// DROPDOWN
+  Widget _dropdown() {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+          horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: chip,
+        borderRadius: BorderRadius.circular(4),
+
+      ),
+      child: DropdownButton<String>(
+        value: currentPlan.time ?? "Evening",
+        underline: const SizedBox(),
+        icon:
+        const Icon(Icons.keyboard_arrow_down,color: primary,),
+        items: ["Morning", "Evening", "Night"]
+            .map((e) => DropdownMenuItem(value: e, child: Text(e,style: AppTextStyles.txt(16,weight: FontWeight.w600))))
+            .toList(),
+        onChanged: (v) {
+          setState(() {
+            functionPlans[selectedIndex] =
+                currentPlan.copyWith(time: v);
+          });
+        },
+      ),
+    );
+  }
+
+  /// COUNTER
+  Widget _counter() {
+    final g = currentPlan.guest ?? 0;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: chip,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            onPressed: () {
+              setState(() {
+                functionPlans[selectedIndex] =
+                    currentPlan.copyWith(guest: g - 10);
+              });
+            },
+            icon: const Icon(Icons.remove, size: 16, color: primary),
+          ),
+          Container(
+            height: 20,
+            width: 1,
+            color: Colors.grey.shade300,
+          ),
+          Text("$g",style: AppTextStyles.txt(16, weight: FontWeight.w600),),
+          Container(
+            height: 20,
+            width: 1,
+            color: Colors.grey.shade300,
+          ),
+          IconButton(
+            onPressed: () {
+              setState(() {
+                functionPlans[selectedIndex] =
+                    currentPlan.copyWith(guest: g + 10);
+              });
+            },
+            icon: const Icon(Icons.add, size: 16, color: primary),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _checkboxCard(
+      String title, Map<String, bool> data, bool isEntertainment) {
+    return _card(
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 120,
+            child: Text(
+              title,
+              style: AppTextStyles.txt(16, weight: FontWeight.w500),
+            ),
+          ),
+
+          const SizedBox(width: 10),
+
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ...data.keys.map((key) {
+                  final selected = isEntertainment
+                      ? currentPlan.entertainments.contains(key)
+                      : currentPlan.activities.contains(key);
+
+                  return GestureDetector(
+                    onTap: () {
+                      final list = isEntertainment
+                          ? List<String>.from(currentPlan.entertainments)
+                          : List<String>.from(currentPlan.activities);
+
+                      if (list.contains(key)) {
+                        list.remove(key);
+                      } else {
+                        list.add(key);
+                      }
+
+                      setState(() {
+                        functionPlans[selectedIndex] = isEntertainment
+                            ? currentPlan.copyWith(entertainments: list)
+                            : currentPlan.copyWith(activities: list);
+                      });
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Row(
+                        children: [
+                          /// ✅ CUSTOM CHECKBOX UI (SAME AS YOUR OLD)
+                          Container(
+                            width: 18,
+                            height: 18,
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? primary
+                                  : Colors.transparent,
+                              border: Border.all(
+                                color: primary,
+                                width: 1.5,
+                              ),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: selected
+                                ? const Icon(
+                              Icons.check,
+                              size: 12,
+                              color: Colors.white,
+                            )
+                                : null,
+                          ),
+
+                          const SizedBox(width: 10),
+
+                          /// TEXT
+                          Expanded(
+                            child: Text(
+                              key,
+                              style: AppTextStyles.txt(14),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(String title, Widget child) {
+    return SizedBox(height: 66,
+      child: _card(
+        Row(
+          crossAxisAlignment:
+          CrossAxisAlignment.center,
+          children: [
+            SizedBox(
+                width: 120,
+                child: Text(title, style: AppTextStyles.txt(16,weight: FontWeight.w600))),
+            const SizedBox(width: 10),
+            Expanded(child: child),
+          ],
+        ),
+      ),
+    );
+  }
   Widget _card(Widget child) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10), // 👈 IMPORTANT
@@ -370,185 +617,5 @@ class _Step2ScreenState extends State<Step2Screen> {
       child: child,
     );
   }
-
-  /// ROW
-  Widget _row(String title, Widget child) {
-    return SizedBox(height: 66,
-      child: _card(
-        Row(
-          crossAxisAlignment:
-          CrossAxisAlignment.center,
-          children: [
-            SizedBox(
-               width: 120,
-                child: Text(title, style: txtPrime(16,weight: FontWeight.w600))),
-            const SizedBox(width: 10),
-            Expanded(child: child),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// DROPDOWN
-  Widget _dropdown() {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: chip,
-        borderRadius: BorderRadius.circular(4),
-
-      ),
-      child: DropdownButton<String>(
-        value: selectedTime,
-        underline: const SizedBox(),
-        icon:
-        const Icon(Icons.keyboard_arrow_down,color: primary,),
-        items: ["Morning", "Evening", "Night"]
-            .map((e) => DropdownMenuItem(
-          value: e,
-          child:
-          Text(e, style: txtPrime(16,weight: FontWeight.w600)),
-        ))
-            .toList(),
-        onChanged: (v) =>
-            setState(() => selectedTime = v!),
-      ),
-    );
-  }
-
-  /// COUNTER
-  Widget _counter() {
-    return Container(
-      decoration: BoxDecoration(
-        color: chip,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          /// ➖ MINUS
-          InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: () {
-              if (guest > 0) {
-                setState(() => guest -= 10);
-              }
-            },
-            child: const Padding(
-              padding: EdgeInsets.all(10),
-              child: Icon(Icons.remove, size: 16, color: primary),
-            ),
-          ),
-
-          /// 🔹 DIVIDER
-          Container(
-            height: 20,
-            width: 1,
-            color: Colors.grey.shade300,
-          ),
-
-          /// 🔢 VALUE
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Text(
-              "$guest",
-              style: txtPrime(16, weight: FontWeight.w600),
-            ),
-          ),
-
-          /// 🔹 DIVIDER
-          Container(
-            height: 20,
-            width: 1,
-            color: Colors.grey.shade300,
-          ),
-
-          /// ➕ PLUS
-          InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: () {
-              setState(() => guest += 10);
-            },
-            child: const Padding(
-              padding: EdgeInsets.all(10),
-              child: Icon(Icons.add, size: 16, color: primary),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// CHECKBOX
-  Widget _checkboxCard(
-      String title, Map<String, bool> data) {
-    return _card(
-      Row(
-        mainAxisAlignment: MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(  width: 120,
-            child: Text(title,
-                style: txtPrime(16,
-                    weight: FontWeight.w500)),
-          ),
-          const SizedBox(height: 10),
-          Column(
-            crossAxisAlignment:
-            CrossAxisAlignment.start,
-            children: [
-
-
-              ...data.keys.map((key) {
-                final selected = data[key]!;
-
-                return GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      data[key] = !selected;
-                    });
-                  },
-                  child: Padding(
-                    padding:
-                    const EdgeInsets.symmetric(
-                        vertical: 6),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 18,
-                          height: 18,
-                          decoration:
-                          BoxDecoration(
-                            color: selected
-                                ? primary
-                                : Colors.transparent,
-                            border: Border.all(
-                                color: primary,
-                                width: 1.5),
-                            borderRadius:
-                            BorderRadius.circular(
-                                4),
-                          ),
-                          child: selected
-                              ? const Icon(Icons.check,
-                              size: 12,
-                              color: Colors.white)
-                              : null,
-                        ),
-                        const SizedBox(width: 10),
-                        Text(key,
-                            style: txt(14)),
-                      ],
-                    ),
-                  ),
-                );
-              }).toList()
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 }
+

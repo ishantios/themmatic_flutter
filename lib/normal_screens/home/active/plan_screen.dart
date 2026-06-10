@@ -1,12 +1,19 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:thematic_events/api_services.dart';
+import 'package:thematic_events/data/models/component_model.dart';
+import 'package:thematic_events/data/models/plans_model.dart';
+import 'package:thematic_events/data/pref_services.dart';
 import 'package:thematic_events/theme/app_style.dart';
+import 'package:thematic_events/utils/app_textstyle.dart';
+import 'package:thematic_events/utils/snakebar_messenger.dart';
 
 class PlanScreen extends StatefulWidget {
   final VoidCallback onSelectPlan;
+  final Function(WeddingPlan) onEdit;
 
-
-  const PlanScreen({super.key, required this.onSelectPlan});
+  const PlanScreen({super.key, required this.onSelectPlan,required this.onEdit});
 
   @override
   State<PlanScreen> createState() => _PlanScreenState();
@@ -14,14 +21,93 @@ class PlanScreen extends StatefulWidget {
 
 class _PlanScreenState extends State<PlanScreen> {
   int _selectedTab = 0;
+  PlanModel? planModel;
+  ComponentModel? componentModel;
+  bool isLoading = true;
 
-  final List<String> _tabs = [
-    'Ganesh Poojan',
-    'Haldi',
-    'Mehandi',
-    'Sangeet',
-    'Cocktail',
-  ];
+  List<String> _tabs = [];
+
+  int currentPage = 1;
+  bool hasMore = true;
+  bool isPaginationLoading = false;
+
+  final ScrollController scrollController = ScrollController();
+
+  List<WeddingPlan> plans = [];
+
+
+  @override
+  void initState() {
+    super.initState();
+    fetchPlans();
+    fetchComponent();
+
+    scrollController.addListener(() {
+      if (scrollController.position.pixels >=
+          scrollController.position.maxScrollExtent - 200 &&
+          !isPaginationLoading &&
+          hasMore) {
+        fetchPlans(isLoadMore: true);
+      }
+    });
+  }
+  Future<void> fetchComponent() async {
+    try {
+      final res = await AuthApi().componetList();
+
+      setState(() {
+        componentModel = res;
+
+        /// ✅ SET TABS AFTER DATA ARRIVES
+        _tabs = componentModel?.data.functions
+            .map((e) => e.name)
+            .toList() ??
+            [];
+
+        isLoading = false;
+      });
+    } catch (e) {
+      setState(() => isLoading = false);
+      debugPrint(e.toString());
+    }
+  }
+
+  Future<void> fetchPlans({bool isLoadMore = false}) async {
+    try {
+      if (isLoadMore) {
+        isPaginationLoading = true;
+      } else {
+        isLoading = true;
+      }
+
+      setState(() {});
+
+      final res = await AuthApi().plans(page: currentPage);
+
+      if (res.data.isEmpty) {
+        hasMore = false;
+      } else {
+        plans.addAll(res.data);
+        currentPage++;
+      }
+
+      planModel = res;
+    } catch (e) {
+      debugPrint(e.toString());
+    }
+
+    isLoading = false;
+    isPaginationLoading = false;
+
+    setState(() {});
+  }
+
+  int _totalGuests(WeddingPlan plan) {
+    return plan.functionDetails.fold(
+      0,
+          (sum, f) => sum + f.guestCount,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,9 +129,9 @@ class _PlanScreenState extends State<PlanScreen> {
                     child: Center(
                       child: Text(
                         'Plan',
-                        style: GoogleFonts.cormorant(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w600,
+                        style: AppTextStyles.txt(
+                         24,
+                          weight: FontWeight.w600,
                           color: AppStyle.primary,
                         ),
                       ),
@@ -54,11 +140,18 @@ class _PlanScreenState extends State<PlanScreen> {
 
                   Row(
                     children: [
-                      const Icon(Icons.search,
-                          color: AppStyle.primary, size: 26),
-                      const SizedBox(width: 12),
+
                       InkWell(
-                        onTap:widget.onSelectPlan,
+                        onTap: () async {
+                          final token = await PrefService.getToken();
+
+                          if (token == null || token.isEmpty) {
+                            AppSnackbar.show("Please login first");
+                            return; // ✅ better than throw
+                          } else {
+                            widget.onSelectPlan(); // ✅ CALL the function
+                          }
+                        },
                         child: Container(
                           width: 26,
                           height: 26,
@@ -77,88 +170,48 @@ class _PlanScreenState extends State<PlanScreen> {
               ),
             ),
 
-            /// 🧾 TABS
-            SizedBox(
-              height: 40,
-              child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                scrollDirection: Axis.horizontal,
-                itemCount: _tabs.length,
-                separatorBuilder: (_, __) =>
-                const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final active = index == _selectedTab;
 
-                  return GestureDetector(
-                    onTap: () =>
-                        setState(() => _selectedTab = index),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: active
-                            ? null
-                            : AppStyle.tabdeselect,
-                        gradient: active
-                            ? const LinearGradient(
-                          colors: [
-                            Color(0xFFE57373),
-                            Color(0xFFF06292)
-                          ],
-                        )
-                            : null,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        _tabs[index],
-                        style: GoogleFonts.cormorant(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: active
-                              ? Colors.white
-                              : const Color(0xFF78533C),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-
-            const SizedBox(height: 16),
 
             /// 📦 CARDS
-            Expanded(
-              child: ListView(
-                padding:
-                const EdgeInsets.symmetric(horizontal: 16),
-                children: [
+        Expanded(
+          child: planModel == null
+              ? const Center(child: CircularProgressIndicator())
+              : ListView.builder(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: plans.length,
+            controller: scrollController,
+            itemBuilder: (context, index) {
+              final plan = plans[index];
+              return _PlanCard(
+                title: plan.title,
+                description: plan.description,
+                tag: plan.city, // ✅ use city instead of planType
+                image: plan.couplePhoto ?? "assets/images/plan_card1.png",
 
-                  _PlanCard(
-                    title: 'Sangeet Glam',
-                    tag: 'Popular',
-                    image: 'assets/images/plan_card1.png',
-                    onTap: widget.onSelectPlan,
-                    features: const [
-                      'Indoor Stage',
-                      '200 Guests',
-                      'Live Music'
-                    ],
-                  ),
+                onTap: () async {
+                  final token = await PrefService.getToken();
 
-                  _PlanCard(
-                    title: 'Tactorete Reception',
-                    tag: 'Premium',
-                    image: 'assets/images/plan_card1.png',
-                    onTap: widget.onSelectPlan,
-                    features: const [
-                      'Indoor Stage',
-                      '200 Guests',
-                      'Fine Dining'
-                    ],
-                  ),
+                  if (token == null || token.isEmpty) {
+                    AppSnackbar.show("Please login first");
+                    return;
+                  } else {
+                    widget.onSelectPlan();
+                  }
+                },
+                onEdit: () {
+                  widget.onEdit(plan); // 🔥 SEND PLAN
+                },
+
+                features: [
+                  plan.city,
+                  "${_totalGuests(plan)} Guests", // ✅ calculated
+                  plan.functions.join(", "), // ✅ show functions
                 ],
-              ),
+              );
+
+            },
+          ),
+
             ),
           ],
         ),
@@ -169,34 +222,53 @@ class _PlanScreenState extends State<PlanScreen> {
 
 class _PlanCard extends StatelessWidget {
   final String title;
+  final String description;
   final String tag;
   final String image;
   final VoidCallback onTap;
   final List<String> features;
-
+  final VoidCallback onEdit;
   const _PlanCard({
     required this.title,
+    required this.description,
     required this.tag,
     required this.image,
     required this.onTap,
     required this.features,
+    required this.onEdit,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
+      height: 260, // ✅ FIXED HEIGHT
       margin: const EdgeInsets.only(bottom: 16),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
         child: Stack(
           children: [
 
-            /// IMAGE
-            Image.asset(
-              image,
-              height: 260,
-              width: double.infinity,
-              fit: BoxFit.cover,
+            /// ✅ IMAGE FIXED
+            Positioned.fill(
+              child: image.startsWith("http")
+                  ? CachedNetworkImage(
+                imageUrl:  image,
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: double.infinity,
+                placeholder: (context, url) => Container(
+                  color: Colors.grey.shade300,
+                  child: const Center(child: CircularProgressIndicator()),
+                ),
+                errorWidget: (context, url, error) => Container(
+                  color: Colors.grey.shade300,
+                  child: const Icon(Icons.broken_image),
+                ),
+              )
+                  : Image.asset(
+                image,
+                fit: BoxFit.cover,
+              ),
             ),
 
             /// OVERLAY
@@ -215,23 +287,32 @@ class _PlanCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-
                     /// TITLE + BUTTON
                     Row(
                       children: [
                         Expanded(
                           child: Text(
                             title,
-                            style: GoogleFonts.cormorant(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w600,
+                            style: AppTextStyles.txt(
+                            20,
+                              weight: FontWeight.w600,
                               color: AppStyle.listtextColor,
                             ),
                           ),
                         ),
-
                         GestureDetector(
-                          onTap: onTap,
+                          onTap: () async {
+                            final token = await PrefService.getToken();
+
+                            if (token == null || token.isEmpty) {
+                              AppSnackbar.show("Please login first");
+                              return; // ✅ better than throw
+                            } else {
+                              onEdit(); // ✅ CALL the function
+                            }
+                          },
+
+
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 14, vertical: 6),
@@ -241,8 +322,8 @@ class _PlanCard extends StatelessWidget {
                             ),
                             child: Text(
                               'Select the Plan',
-                              style: GoogleFonts.cormorant(
-                                fontSize: 12,
+                              style: AppTextStyles.txt(
+                                 12,
                                 color: Colors.white,
                               ),
                             ),
@@ -254,16 +335,18 @@ class _PlanCard extends StatelessWidget {
                     const SizedBox(height: 4),
 
                     Text(
-                      '• Used in Wedding',
-                      style: GoogleFonts.cormorant(
-                        fontSize: 14,
+                      '• $description',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.txt(
+                        11,
                         color: AppStyle.listtextColor,
                       ),
                     ),
 
                     const SizedBox(height: 10),
 
-                    /// ✅ WHITE FEATURE ROW
+                    /// FEATURES
                     Container(
                       padding: const EdgeInsets.symmetric(
                           vertical: 8, horizontal: 10),
@@ -279,15 +362,12 @@ class _PlanCard extends StatelessWidget {
                         ],
                       ),
                       child: Row(
-                        mainAxisAlignment:
-                        MainAxisAlignment.spaceBetween,
+                      //  mainAxisAlignment:
+                      //  MainAxisAlignment.spaceBetween,
                         children: [
-                          _feature(Icons.home_outlined,
-                              features[0]),
-                          _feature(Icons.people_alt_outlined,
-                              features[1]),
-                          _feature(Icons.music_note_outlined,
-                              features[2]),
+                          Expanded(child: _feature( Icons.location_on_outlined, features[0])),
+                          Expanded(child: _feature(Icons.people_alt_outlined, features[1])),
+                          Expanded(child: _feature(  Icons.celebration_outlined, features[2])),
                         ],
                       ),
                     ),
@@ -297,34 +377,33 @@ class _PlanCard extends StatelessWidget {
             ),
 
             /// TAG
-            Positioned(
-              right: 10,
-              top: 10,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      tag == "Popular"
-                          ? Icons.star
-                          : Icons.workspace_premium,
-                      size: 14,
-                      color: tag == "Popular"
-                          ? Colors.orange
-                          : Colors.pink,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(tag,
-                        style: const TextStyle(fontSize: 12)),
-                  ],
-                ),
-              ),
-            ),
+            // Positioned(
+            //   right: 10,
+            //   top: 10,
+            //   child: Container(
+            //     padding: const EdgeInsets.symmetric(
+            //         horizontal: 10, vertical: 4),
+            //     decoration: BoxDecoration(
+            //       color: Colors.white,
+            //       borderRadius: BorderRadius.circular(20),
+            //     ),
+            //     child: Row(
+            //       children: [
+            //         Icon(
+            //           tag == "Popular"
+            //               ? Icons.star
+            //               : Icons.workspace_premium,
+            //           size: 14,
+            //           color: tag == "Popular"
+            //               ? Colors.orange
+            //               : Colors.pink,
+            //         ),
+            //         const SizedBox(width: 4),
+            //         Text(tag, style: const TextStyle(fontSize: 12)),
+            //       ],
+            //     ),
+            //   ),
+            // ),
           ],
         ),
       ),
@@ -336,11 +415,15 @@ class _PlanCard extends StatelessWidget {
       children: [
         Icon(icon, size: 14, color: Colors.pinkAccent),
         const SizedBox(width: 4),
-        Text(
-          text,
-          style: GoogleFonts.cormorant(
-            fontSize: 12,
-            color: Colors.black54,
+        Expanded(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.txt(
+               12,
+              color: Colors.black54,
+            ),
           ),
         ),
       ],

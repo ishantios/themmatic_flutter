@@ -1,16 +1,51 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:thematic_events/api_services.dart';
+import 'package:thematic_events/data/pref_services.dart';
+import 'package:thematic_events/utils/app_textstyle.dart';
 
 import '../../../theme/app_style.dart';
 
 
-class ContactUsScreen extends StatelessWidget {
+class ContactUsScreen extends StatefulWidget {
   final VoidCallback onBack;
 
-  const ContactUsScreen({super.key, required this.onBack});
+   ContactUsScreen({super.key, required this.onBack});
 
+  @override
+  State<ContactUsScreen> createState() => _ContactUsScreenState();
+}
+
+class _ContactUsScreenState extends State<ContactUsScreen> {
   bool isDark(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark;
+
+  final subjectController = TextEditingController();
+
+  final messageController = TextEditingController();
+
+  final mobileController = TextEditingController();
+
+  bool isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    loadMobile();
+  }
+
+  Future<void> loadMobile() async {
+    final mobile = await PrefService.getMobile();
+    mobileController.text = mobile ?? "";
+  }
+
+  @override
+  void dispose() {
+    subjectController.dispose();
+    messageController.dispose();
+    mobileController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +64,7 @@ class ContactUsScreen extends StatelessWidget {
               child: Row(
                 children: [
                   GestureDetector(
-                    onTap: onBack,
+                    onTap: widget.onBack,
                     child: Icon(
                       Icons.arrow_back_ios_new,
                       color: dark ? Colors.white : AppStyle.brownDark,
@@ -38,11 +73,7 @@ class ContactUsScreen extends StatelessWidget {
                   const SizedBox(width: 10),
                   Text(
                     'Contact Us',
-                    style: GoogleFonts.cormorant(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w600,
-                      color: dark ? Colors.white : AppStyle.black,
-                    ),
+                    style: AppTextStyles.heading()
                   ),
                 ],
               ),
@@ -95,11 +126,9 @@ class ContactUsScreen extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           child: Text(
                             'OR',
-                            style: GoogleFonts.cormorant(
-                              color: dark
-                                  ? Colors.white70
-                                  : AppStyle.brownDark,
-                            ),
+                            style: AppTextStyles.label(
+                              color: dark ? Colors.white70 : AppStyle.brownDark,
+                            )
                           ),
                         ),
                         Expanded(
@@ -116,20 +145,27 @@ class ContactUsScreen extends StatelessWidget {
 
                     /// ✉️ FORM
                     _InputField(
-                      hint: 'Email Address',
+                      hint: 'Mobile Number',
+                      controller: mobileController,
+                      readOnly: true,
+                      maxLength: 10,
                       dark: dark,
                     ),
                     const SizedBox(height: 14),
 
                     _InputField(
                       hint: 'Subject',
+                      controller: subjectController,
+                      maxLength: 100,
                       dark: dark,
                     ),
                     const SizedBox(height: 14),
 
                     _InputField(
                       hint: 'Message',
+                      controller: messageController,
                       maxLines: 5,
+                      maxLength: 500,
                       dark: dark,
                     ),
 
@@ -137,7 +173,7 @@ class ContactUsScreen extends StatelessWidget {
 
                     /// 🔥 SEND BUTTON
                     GestureDetector(
-                      onTap: () {},
+                      onTap: submitForm,
                       child: Container(
                         width: double.infinity,
                         height: 54,
@@ -146,13 +182,11 @@ class ContactUsScreen extends StatelessWidget {
                           gradient: AppStyle.primaryGradient,
                         ),
                         alignment: Alignment.center,
-                        child: Text(
+                        child: isLoading
+                            ? const CircularProgressIndicator(color: Colors.white)
+                            : Text(
                           'Send Message',
-                          style: GoogleFonts.cormorant(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
+                          style: AppTextStyles.button()
                         ),
                       ),
                     ),
@@ -165,6 +199,56 @@ class ContactUsScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+  Future<void> submitForm() async {
+    final subject = subjectController.text.trim();
+    final message = messageController.text.trim();
+    final mobile = mobileController.text.trim();
+
+    if (subject.isEmpty) {
+      _showMsg("Enter subject");
+      return;
+    }
+
+    if (message.isEmpty) {
+      _showMsg("Enter message");
+      return;
+    }
+
+    if (mobile.isEmpty) {
+      _showMsg("Mobile number missing");
+      return;
+    }
+
+    setState(() => isLoading = true);
+
+    try {
+      final res = await AuthApi().contactEnquiry(
+        subject: subject,
+        message: message,
+        mobile: mobile,
+      );
+
+      if (res['status'] == true) {
+        _showMsg("Message sent successfully ✅");
+
+        /// CLEAR FORM
+        subjectController.clear();
+        messageController.clear();
+      } else {
+        _showMsg(res['message'] ?? "Something went wrong");
+      }
+    } catch (e) {
+      _showMsg("Failed to send message");
+    } finally {
+      setState(() => isLoading = false);
+    }
+  }
+
+  void _showMsg(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg)),
     );
   }
 }
@@ -203,11 +287,9 @@ class _ContactCard extends StatelessWidget {
 
           Text(
             title,
-            style: GoogleFonts.cormorant(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
+            style: AppTextStyles.bodyBold(
               color: dark ? Colors.white : AppStyle.black,
-            ),
+            )
           ),
 
           const SizedBox(height: 4),
@@ -215,10 +297,9 @@ class _ContactCard extends StatelessWidget {
           Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: GoogleFonts.cormorant(
-              fontSize: 12,
+            style: AppTextStyles.caption(
               color: dark ? Colors.white70 : AppStyle.primaryLight,
-            ),
+            )
           ),
 
           const SizedBox(height: 12),
@@ -232,11 +313,7 @@ class _ContactCard extends StatelessWidget {
             alignment: Alignment.center,
             child: Text(
               buttonText,
-              style: GoogleFonts.cormorant(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
+              style: AppTextStyles.captionBold()
             ),
           ),
         ],
@@ -250,22 +327,33 @@ class _InputField extends StatelessWidget {
   final String hint;
   final int maxLines;
   final bool dark;
+  final TextEditingController controller;
+  final bool readOnly;
+  final int? maxLength;
 
   const _InputField({
     required this.hint,
     this.maxLines = 1,
     required this.dark,
+    required this.controller,
+    this.readOnly = false,
+    this.maxLength,
   });
 
   @override
   Widget build(BuildContext context) {
     return TextField(
+      controller: controller,
+      readOnly: readOnly,
       maxLines: maxLines,
-      style: GoogleFonts.cormorant(
-        fontSize: 16,
+      maxLength: maxLength,
+
+      style: AppTextStyles.body(
         color: dark ? Colors.white : AppStyle.black,
       ),
+
       decoration: InputDecoration(
+        counterText: "", // hide counter if needed
         hintText: hint,
         hintStyle: GoogleFonts.cormorant(
           color: dark ? Colors.white54 : AppStyle.primaryLight,
@@ -277,28 +365,22 @@ class _InputField extends StatelessWidget {
 
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(
-            color: dark
-                ? Colors.grey.shade700
-                : const Color(0xFFE0E0E0),
-          ),
+          borderSide: const BorderSide(color: AppStyle.primary),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(
-            color: dark
-                ? Colors.grey.shade700
-                : const Color(0xFFE0E0E0),
-          ),
+          borderSide: const BorderSide(color: AppStyle.primary),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(
-            color: AppStyle.primary,
-            width: 1.2,
-          ),
+          borderSide: const BorderSide(color: AppStyle.primary),
+        ),
+        disabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: AppStyle.primary),
         ),
       ),
     );
   }
 }
+

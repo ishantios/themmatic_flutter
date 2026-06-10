@@ -1,6 +1,13 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:thematic_events/api_services.dart';
+import 'package:thematic_events/data/models/component_model.dart';
+import 'package:thematic_events/data/models/inspire_model.dart';
+import 'package:thematic_events/data/pref_services.dart';
 import 'package:thematic_events/normal_screens/home/active/weddingdetail_vc.dart';
+import 'package:thematic_events/utils/app_textstyle.dart';
+import 'package:thematic_events/utils/snakebar_messenger.dart';
 import '../../../theme/app_style.dart';
 import 'filter_screen.dart';
  // ✅ ADD THIS
@@ -15,36 +22,77 @@ class InspireScreen extends StatefulWidget {
 }
 
 class _InspireScreenState extends State<InspireScreen> {
+  InspireModel? inspireModel;
+  bool isLoading = true;
 
-  final List<Map<String, dynamic>> _cards = [
-    {
-      'name': 'Riya & Ashish',
-      'description':
-      'Ashish & Riya had dreamy temple style decor with a modern flair',
-      'location': 'Hyderabad',
-      'image': 'assets/images/Riya & Ashish1.PNG',
-    },
-    {
-      'name': 'Rita & Ashutosh',
-      'description':
-      'Ashu & Rita had wedding ceremony at Srinath Ji Vihar Indore',
-      'location': 'Indore',
-      'image': 'assets/images/Riya & Ashish1.PNG',
-    },
-  ];
+  String keyword = "";
+  String city = "";
+  String culture = "";
+  String decorType = "";
+
+  ComponentModel? componentModel;
+  bool isComponentLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    init();
+  }
+
+  Future<void> init() async {
+    await fetchComponents();   // ✅ FIRST load filters
+    await fetchInspire();      // ✅ THEN load list
+  }
+
+  Future<void> fetchComponents() async {
+    try {
+      final res = await AuthApi().componetList();
+      setState(() {
+        componentModel = res;
+        isComponentLoading = false;
+      });
+    } catch (e) {
+      setState(() => isComponentLoading = false);
+    }
+  }
+  Future<void> fetchInspire({
+    String? keywordVal,
+    String? cityVal,
+    String? cultureVal,
+    String? decorTypeVal,
+  }) async {
+    setState(() {
+      isLoading = true;
+
+      /// ✅ UPDATE STATE FIRST
+      if (keywordVal != null) keyword = keywordVal;
+      if (cityVal != null) city = cityVal;
+      if (cultureVal != null) culture = cultureVal;
+      if (decorTypeVal != null) decorType = decorTypeVal;
+    });
+
+    try {
+      final res = await AuthApi().inspire(
+        keyword: keyword,
+        city: city,
+        culture: culture,
+        decorType: decorType,
+      );
+
+      setState(() {
+        inspireModel = res;
+        isLoading = false;
+      });
+    } catch (e) {
+      setState(() => isLoading = false);
+    }
+  }
+
 
   bool isDark(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark;
 
-  TextStyle txt(double size,
-      {FontWeight weight = FontWeight.w400,
-        Color color = const Color(0xFF4A3A3A)}) {
-    return GoogleFonts.cormorant(
-      fontSize: size,
-      fontWeight: weight,
-      color: color,
-    );
-  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +114,7 @@ class _InspireScreenState extends State<InspireScreen> {
                     child: Center(
                       child: Text(
                         'Inspire',
-                        style: txt(22,
+                        style: AppTextStyles.txt(22,
                             weight: FontWeight.w600,
                             color: dark ? Colors.white : AppStyle.black),
                       ),
@@ -74,11 +122,23 @@ class _InspireScreenState extends State<InspireScreen> {
                   ),
                   Row(
                     children: [
-                      const Icon(Icons.search,
-                          color: AppStyle.primary, size: 26),
-                      const SizedBox(width: 12),
+                      // const Icon(
+                      //   Icons.search,
+                      //   size: 24,
+                      //   color: AppStyle.primary,
+                      // ),
+                      // const SizedBox(width: 12),
                       InkWell(
-                        onTap:widget.onSelectPlan,
+                        onTap: () async {
+                          final token = await PrefService.getToken();
+
+                          if (token == null || token.isEmpty) {
+                            AppSnackbar.show("Please login first");
+                            return; // ✅ better than throw
+                          } else {
+                            widget.onSelectPlan(); // ✅ CALL the function
+                          }
+                        },
                         child: Container(
                           width: 26,
                           height: 26,
@@ -105,44 +165,68 @@ class _InspireScreenState extends State<InspireScreen> {
 
                   /// SEARCH
                   Expanded(
-                    child: GestureDetector(
-                      onTap: widget.onSearch,
-                      child: Container(
-                        height: 40,
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: dark
-                              ? const Color(0xFF1E1E1E)
-                              : AppStyle.primary,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.search,
-                                color: AppStyle.white, size: 20),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Search Real Wedding',
-                              style: txt(14,
-                                  color: AppStyle.white),
+                    child:   SizedBox(height: 40,
+                      child: TextField(
+                        onChanged: (value) {
+                          fetchInspire(keywordVal: value);
+                        },
+                        style: AppTextStyles.txt(16,color: Colors.white),
+                        decoration: InputDecoration(
+                          contentPadding: EdgeInsets.only(top: 5),
+                            fillColor: AppStyle.primary,
+                            hintText: "Search...",
+                            prefixIcon: Icon(Icons.search,color: Colors.white,),
+                            hintStyle: GoogleFonts.cormorant(color: Colors.white70),
+                            border: InputBorder.none,
+                            errorBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(40),
+                                borderSide: BorderSide(color: Colors.transparent)
                             ),
-                          ],
+                            focusedBorder:OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(40),
+                                borderSide: BorderSide(color: Colors.transparent)
+                            ),
+                            focusedErrorBorder:OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(40),
+                                borderSide: BorderSide(color: Colors.transparent)
+                            ),
+                            disabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(40),
+                                borderSide: BorderSide(color: Colors.transparent)
+                            ),
+                            isDense: false,
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(40),
+                              borderSide: BorderSide(color: Colors.transparent)
+                            )
                         ),
                       ),
                     ),
                   ),
-
                   const SizedBox(width: 10),
 
                   /// FILTER
                   GestureDetector(
                     onTap: () {
+                      if (componentModel == null) return;
+
                       Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) => FilterScreen(
                             onBack: () => Navigator.pop(context),
+
+                            cities: componentModel!.data.cities.map((e) => e.name).toList(),
+                            cultures: componentModel!.data.cultures.map((e) => e.name).toList(),
+                            themes: componentModel!.data.themes.map((e) => e.name).toList(),
+
+                            onApplyFilter: (c, cul, theme) {
+                              fetchInspire(
+                                cityVal: c,
+                                cultureVal: cul,
+                                decorTypeVal: theme,
+                              );
+                            },
                           ),
                         ),
                       );
@@ -168,7 +252,7 @@ class _InspireScreenState extends State<InspireScreen> {
                           const SizedBox(width: 6),
                           Text(
                             'Filter',
-                            style: txt(14,
+                            style: AppTextStyles.txt(14,
                                 color: AppStyle.black),
                           ),
                         ],
@@ -183,14 +267,23 @@ class _InspireScreenState extends State<InspireScreen> {
 
             /// 📸 CARDS
             Expanded(
-              child: ListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                itemCount: _cards.length,
-                itemBuilder: (context, i) {
-                  return _buildCard(_cards[i], i);
+              child: isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : inspireModel == null || inspireModel!.data.isEmpty
+                  ? const Center(child: Text("No Data"))
+                  : ListView.builder(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: inspireModel!.data.length,
+                itemBuilder: (context, index) {
+                  final inspire = inspireModel!.data[index];
+
+                  return
+                    _buildCard(inspire, index);
                 },
               ),
+
             ),
+
           ],
         ),
       ),
@@ -198,17 +291,21 @@ class _InspireScreenState extends State<InspireScreen> {
   }
 
   /// 🔥 CARD WITH NAVIGATION
-  Widget _buildCard(Map item, int index) {
+  Widget _buildCard(Inspire item, int index) {
+    final imageUrl = item.images.isNotEmpty
+        ? item.images.first
+        : (item.image ?? '');
     return GestureDetector(
       onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => DetailScreen(
-              onBack: () => Navigator.pop(context),
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => DetailScreen(
+                item: item, // ✅ PASS FULL OBJECT
+                onBack: () => Navigator.pop(context),
+              ),
             ),
-          ),
-        );
+          );
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 20),
@@ -220,8 +317,25 @@ class _InspireScreenState extends State<InspireScreen> {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(20),
-                  child: Image.asset(
-                    item["image"],
+                  child: imageUrl.isNotEmpty
+                      ? CachedNetworkImage(
+                    imageUrl: imageUrl,
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                    height: 260,
+                    placeholder: (context, url) => Container(
+                      height: 260,
+                      color: Colors.grey.shade300,
+                      child: const Center(child: CircularProgressIndicator()),
+                    ),
+                    errorWidget: (context, url, error) => Container(
+                      height: 260,
+                      color: Colors.grey.shade300,
+                      child: const Icon(Icons.broken_image),
+                    ),
+                  )
+                      : Image.asset(
+                    "assets/images/placeholder.png",
                     height: 260,
                     width: double.infinity,
                     fit: BoxFit.cover,
@@ -246,79 +360,152 @@ class _InspireScreenState extends State<InspireScreen> {
 
                 /// TEXT OVERLAY
                 Positioned(
-                  bottom: 0,
                   left: 0,
                   right: 0,
+                  bottom: 0,
                   child: Container(
-                    padding:
-                    const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.8),
+                      color: Colors.white.withOpacity(0.88),
                       borderRadius: const BorderRadius.vertical(
                         bottom: Radius.circular(20),
                       ),
                     ),
                     child: Column(
-                      crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-
-                        Text(item["name"],
-                            style: txt(16,
-                                weight: FontWeight.w600)),
+                        /// TITLE + BUTTON
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                item.title,
+                                style: AppTextStyles.txt(
+                                   20,
+                                  weight: FontWeight.w600,
+                                  color: AppStyle.listtextColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
 
                         const SizedBox(height: 4),
 
-                        Text(item["description"],
-                            style: txt(13)),
+                        Text(
+                          '• ${item.description}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.txt(
+                                11,
+                            color: AppStyle.listtextColor,
+                          ),
+                        ),
 
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 10),
 
-                        Row(
-                          children: [
-                            const Icon(Icons.location_on,
-                                size: 14,
-                                color: AppStyle.primary),
-                            const SizedBox(width: 4),
-                            Text(item["location"],
-                                style: txt(13)),
-                          ],
+                        /// FEATURES
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 8, horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(10),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.05),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              )
+                            ],
+                          ),
+                          child: Row(
+                            //  mainAxisAlignment:
+                            //  MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(child: _feature( Icons.location_on_outlined,  item.location,)),
+                              Expanded(child: _feature(Icons.people_alt_outlined, item.guestCount.toString(),)),
+                              Expanded(child: _feature(  Icons.celebration_outlined, item.decorType)),
+                            ],
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ),
+                // Positioned(
+                //   bottom: 0,
+                //   left: 0,
+                //   right: 0,
+                //   child: Container(
+                //     padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                //     decoration: BoxDecoration(
+                //       color: Colors.white.withOpacity(0.8),
+                //     //  borderRadius: BorderRadius.only(topRight: Radius.circular(20),topLeft: Radius.circular(20)),
+                //     ),
+                //     child: Column(
+                //       crossAxisAlignment: CrossAxisAlignment.start,
+                //       children: [
+                //
+                //         Text(
+                //           item.title,
+                //           style: txt(16, weight: FontWeight.w600),
+                //         ),
+                //
+                //         const SizedBox(height: 4),
+                //
+                //         Text(
+                //           item.description,
+                //           maxLines: 1,
+                //           overflow: TextOverflow.ellipsis,
+                //           style: txt(13),
+                //         ),
+                //
+                //         const SizedBox(height: 6),
+                //
+                //         Row(
+                //           children: [
+                //             const Icon(Icons.location_on,
+                //                 size: 14, color: AppStyle.primary),
+                //             const SizedBox(width: 4),
+                //             Text(
+                //               item.location,
+                //               style: txt(13),
+                //             ),
+                //           ],
+                //         ),
+                //       ],
+                //     ),
+                //   ),
+                // ),
               ],
             ),
 
             /// FEATURE STRIP
-            Container(
-              width: double.infinity,
-              padding:
-              const EdgeInsets.symmetric(vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(20),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color:
-                    Colors.black.withOpacity(0.05),
-                    blurRadius: 6,
-                  )
-                ],
-              ),
-              child: Row(
-                mainAxisAlignment:
-                MainAxisAlignment.spaceEvenly,
-                children: [
-                  _feature(Icons.home_outlined, "Venue"),
-                  _feature(Icons.people_alt_outlined, "Guests"),
-                  _feature(Icons.camera_alt_outlined, "Shoot"),
-                ],
-              ),
-            ),
+            // Container(
+            //   width: double.infinity,
+            //   padding: const EdgeInsets.symmetric(vertical: 10),
+            //   decoration: BoxDecoration(
+            //     color: Colors.white,
+            //     borderRadius: const BorderRadius.vertical(
+            //       bottom: Radius.circular(20),
+            //     ),
+            //     boxShadow: [
+            //       BoxShadow(
+            //         color: Colors.black.withOpacity(0.05),
+            //         blurRadius: 6,
+            //       )
+            //     ],
+            //   ),
+            //   child: Row(
+            //     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            //     children: [
+            //       _feature(Icons.home_outlined, item.location),
+            //       _feature(Icons.people_alt_outlined, "${item.guestCount} Guests"),
+            //       _feature(Icons.music_note_outlined, item.decorType),
+            //     ],
+            //   ),
+            // ),
           ],
         ),
       ),
@@ -328,12 +515,19 @@ class _InspireScreenState extends State<InspireScreen> {
   Widget _feature(IconData icon, String text) {
     return Row(
       children: [
-        Icon(icon,
-            size: 16, color: AppStyle.primary),
+        Icon(icon, size: 14, color: Colors.pinkAccent),
         const SizedBox(width: 4),
-        Text(text,
-            style: txt(12,
-                color: AppStyle.primary)),
+        Expanded(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.cormorant(
+              fontSize: 12,
+              color: Colors.black54,
+            ),
+          ),
+        ),
       ],
     );
   }

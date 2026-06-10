@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:thematic_events/api_services.dart';
+import 'package:thematic_events/data/pref_services.dart';
+import 'package:thematic_events/normal_screens/home/active/home_screen.dart';
+import 'package:thematic_events/utils/app_textstyle.dart';
 
 import '../../../theme/app_style.dart';
 
@@ -56,11 +60,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                   const SizedBox(width: 10),
                   Text(
                     'Delete Account',
-                    style: GoogleFonts.cormorant(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w600,
-                      color: dark ? Colors.white : AppStyle.black,
-                    ),
+                    style: AppTextStyles.heading(color: dark ? Colors.white : AppStyle.black,)
                   ),
                 ],
               ),
@@ -77,11 +77,9 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                     Text(
                       'Are you sure you want to delete your account?',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.cormorant(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
+                      style: AppTextStyles.headingSmall(
                         color: dark ? Colors.white : AppStyle.black,
-                      ),
+                      )
                     ),
 
                     const SizedBox(height: 8),
@@ -89,12 +87,9 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                     Text(
                       'Please let us know why you are leaving',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.cormorant(
-                        fontSize: 16,
-                        color: dark
-                            ? Colors.white70
-                            : AppStyle.primaryLight,
-                      ),
+                      style: AppTextStyles.body(
+                        color: dark ? Colors.white70 : AppStyle.primaryLight,
+                      )
                     ),
 
                     const SizedBox(height: 24),
@@ -152,13 +147,9 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                                 Text(
                                   item['label']!,
                                   textAlign: TextAlign.center,
-                                  style: GoogleFonts.cormorant(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w500,
-                                    color: dark
-                                        ? Colors.white
-                                        : AppStyle.black,
-                                  ),
+                                  style: AppTextStyles.bodyMedium(
+                                    color: dark ? Colors.white : AppStyle.black,
+                                  )
                                 ),
                               ],
                             ),
@@ -171,19 +162,99 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
 
                     /// ❌ DELETE BUTTON
                     GestureDetector(
-                      onTap: () {
+                      onTap: () async {
+
+                        /// ✅ CHECK REASON
                         if (_selectedReason == null) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content:
-                              Text('Please select a reason'),
+                              content: Text('Please select a reason'),
                             ),
                           );
                           return;
                         }
 
-                        /// TODO: API call
+                        /// ✅ CONFIRMATION POPUP
+                        final confirm = await showDialog<bool>(
+                          context: context,
+                          builder: (context) {
+                            return AlertDialog(
+                              title: const Text("Delete Account"),
+                              content: const Text(
+                                "Are you sure you want to permanently delete your account?",
+                              ),
+                              actions: [
+
+                                /// CANCEL
+                                TextButton(
+                                  onPressed: () {
+                                    Navigator.pop(context, false);
+                                  },
+                                  child: const Text("Cancel"),
+                                ),
+
+                                /// OK DELETE
+                                TextButton(
+                                  onPressed: () {
+                                    Navigator.pop(context, true);
+                                  },
+                                  child: const Text(
+                                    "Delete",
+                                    style: TextStyle(color: Colors.red),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        );
+
+                        /// ❌ USER CANCELLED
+                        if (confirm != true) return;
+
+                        try {
+
+                          /// ✅ API CALL
+                          final response = await AuthApi().deleteAccount(
+                            reason: _selectedReason!,
+                          );
+
+                          debugPrint(response.toString());
+
+                          /// ✅ CLEAR ALL LOCAL DATA
+                          await PrefService.clear();
+
+                          /// ✅ SUCCESS MESSAGE
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text("Account deleted successfully"),
+                              ),
+                            );
+                          }
+
+                          /// ✅ GO TO HOME
+                          if (mounted) {
+                            Navigator.pushAndRemoveUntil(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const HomeScreen(),
+                              ),
+                                  (route) => false,
+                            );
+                          }
+
+                        } catch (e) {
+
+                          debugPrint(e.toString());
+
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text("Failed to delete account"),
+                            ),
+                          );
+                        }
                       },
+
                       child: Container(
                         width: double.infinity,
                         height: 54,

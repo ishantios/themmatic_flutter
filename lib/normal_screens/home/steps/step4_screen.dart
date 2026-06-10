@@ -1,22 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:thematic_events/data/models/wedding_plan_data.dart';
+import 'package:thematic_events/normal_screens/home/active/home_screen.dart';
+import 'package:thematic_events/utils/app_textstyle.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class Step4Screen extends StatelessWidget {
   final VoidCallback onBack;
+  final WeddingPlanData plan; // ✅ ADD
+  final VoidCallback onOpenExpert;
+  final Function(WeddingPlanData) onEdit;
+  final VoidCallback onSelectPlan;
 
-  const Step4Screen({super.key, required this.onBack});
+  const Step4Screen({
+    super.key,
+    required this.onBack,
+    required this.plan,
+    required this.onOpenExpert,
+    required this.onEdit,
+    required this.onSelectPlan,
+  });
 
   static const primary = Color(0xFFE85C73);
   static const bg = Color(0xFFF4ECEE);
   static const card = Color(0xFFF8F1F2);
 
-  TextStyle txt(double s,
-      {FontWeight w = FontWeight.w400}) =>
-      GoogleFonts.cormorant(
-        fontSize: s,
-        fontWeight: w,
-        color: const Color(0xFF4A3A3A),
-      );
+
 
   @override
   Widget build(BuildContext context) {
@@ -43,8 +52,8 @@ class Step4Screen extends StatelessWidget {
                   const SizedBox(width: 10),
                   Text(
                     "Your Wedding Plan",
-                    style: txt(22,
-                        w: FontWeight.w600),
+                    style: AppTextStyles.txt(22,
+                        weight: FontWeight.w600),
                   ),
                 ],
               ),
@@ -78,16 +87,36 @@ class Step4Screen extends StatelessWidget {
                         children: [
 
                           /// IMAGE
-                          ClipRRect(
-                            borderRadius:
-                            const BorderRadius.vertical(
-                                top: Radius.circular(16)),
-                            child: Image.asset(
-                              "assets/images/Rectangle 19410.png",
-                              height: 200,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
-                            ),
+                          // ClipRRect(
+                          //   borderRadius: const BorderRadius.vertical(
+                          //     top: Radius.circular(16),
+                          //   ),
+                          //   child: plan.image != null
+                          //       ? Image.file(
+                          //     plan.image!,
+                          //     height: 200,
+                          //     width: double.infinity,
+                          //     fit: BoxFit.cover,
+                          //   )
+                          //       : Image.asset(
+                          //     "assets/images/Rectangle 19410.png",
+                          //     height: 200,
+                          //     width: double.infinity,
+                          //     fit: BoxFit.cover,
+                          //   ),
+                          // ),
+                          CircleAvatar(
+                            radius: 80,
+                            backgroundColor: Colors.grey.shade200,
+                            backgroundImage: plan.image != null
+                                ? FileImage(plan.image!) as ImageProvider
+                                : (plan.imageUrl != null && plan.imageUrl!.isNotEmpty)
+                                ? NetworkImage(plan.imageUrl!)
+                                : null,
+                            child: (plan.image == null &&
+                                (plan.imageUrl == null || plan.imageUrl!.isEmpty))
+                                ? const Icon(Icons.person, color: Colors.grey)
+                                : null,
                           ),
 
                           /// TEXT
@@ -97,14 +126,14 @@ class Step4Screen extends StatelessWidget {
                             child: Column(
                               children: [
                                 Text(
-                                  "Ashish & Riya Wedding",
-                                  style: txt(20,
-                                      w: FontWeight.w600),
+                            "${plan.groomName ?? ''} & ${plan.brideName ?? ''} Wedding",
+                                  style: AppTextStyles.txt(20,
+                                      weight: FontWeight.w600),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  "Jaipur 25 May 2025",
-                                  style: txt(16),
+                                    "${plan.city ?? ''} ${plan.date ?? ''}",
+                                  style: AppTextStyles.txt(16),
                                 ),
                               ],
                             ),
@@ -126,11 +155,11 @@ class Step4Screen extends StatelessWidget {
                                 Row(
                                   children: [
                                     Text("Planning Progress",
-                                        style: txt(16)),
+                                        style: AppTextStyles.txt(16)),
                                     const Spacer(),
                                     Text("100%",
-                                        style: txt(14,
-                                            w: FontWeight.w500)),
+                                        style: AppTextStyles.txt(14,
+                                            weight: FontWeight.w500)),
                                   ],
                                 ),
                                 const SizedBox(height: 8),
@@ -156,14 +185,35 @@ class Step4Screen extends StatelessWidget {
                       ),
                     ),
 
+
                     const SizedBox(height: 16),
 
                     /// 📄 DOWNLOAD BUTTON
                     _outlineButton(
                       icon: Icons.picture_as_pdf,
-                      label:
-                      "Download Wedding Plan (PDF)",
-                      onTap: () {},
+                      label: "Download Wedding Plan (PDF)",
+                      onTap: () async {
+                        final url = plan.pdfUrl;
+
+                        if (url == null || url.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text("PDF not available")),
+                          );
+                          return;
+                        }
+
+                        try {
+                          final uri = Uri.parse(url);
+
+                          if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+                            throw "Could not launch";
+                          }
+                        } catch (e) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text("Unable to open PDF")),
+                          );
+                        }
+                      },
                     ),
 
                     const SizedBox(height: 12),
@@ -175,7 +225,7 @@ class Step4Screen extends StatelessWidget {
                           child: _outlineButton(
                             icon: Icons.support_agent,
                             label: "Support Service",
-                            onTap: () {},
+                            onTap: onOpenExpert, // ✅ DIRECT CALL
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -183,7 +233,9 @@ class Step4Screen extends StatelessWidget {
                           child: _outlineButton(
                             icon: Icons.edit,
                             label: "Edit Proposal",
-                            onTap: () {},
+                            onTap: () {
+                              onEdit(plan);
+                            },
                           ),
                         ),
                       ],
@@ -193,7 +245,7 @@ class Step4Screen extends StatelessWidget {
 
                     /// ➕ NEW PROPOSAL
                     GestureDetector(
-                      onTap: () {},
+                      onTap: onSelectPlan,
                       child: Container(
                         height: 55,
                         decoration: BoxDecoration(
@@ -217,8 +269,8 @@ class Step4Screen extends StatelessWidget {
                             const SizedBox(width: 8),
                             Text(
                               "Make New Proposal",
-                              style: txt(18,
-                                  w: FontWeight.w600)
+                              style: AppTextStyles.txt(18,
+                                  weight: FontWeight.w600)
                                   .copyWith(
                                   color: Colors.white),
                             ),
@@ -262,8 +314,8 @@ class Step4Screen extends StatelessWidget {
                 color: primary, size: 22),
             const SizedBox(width: 8),
             Text(label,
-                style: txt(16,
-                    w: FontWeight.w500)),
+                style: AppTextStyles.txt(16,
+                    weight: FontWeight.w500)),
           ],
         ),
       ),

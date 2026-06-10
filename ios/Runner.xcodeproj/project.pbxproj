@@ -172,8 +172,8 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 331C8087294A63A400263BE5 /* Build configuration list for PBXNativeTarget "RunnerTests" */;
 			buildPhases = (
-				1C3813DC121648A2811DACE1 /* Provision Library Executable */,
 				556DD056331F77EB76408F8E /* [CP] Check Pods Manifest.lock */,
+				1C3813DC121648A2811DACE1 /* Provision Library Executable */,
 				331C807D294A63A400263BE5 /* Sources */,
 				331C807F294A63A400263BE5 /* Resources */,
 				7CD9BD87EE6B5400F8C3FED7 /* Frameworks */,
@@ -249,9 +249,6 @@
 		};
 /* End PBXProject section */
 
-/* Begin PBXBuildRule section */
-												/* End PBXBuildRule section */
-
 /* Begin PBXResourcesBuildPhase section */
 		331C807F294A63A400263BE5 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
@@ -276,8 +273,8 @@
 /* Begin PBXShellScriptBuildPhase section */
 		1C3813DC121648A2811DACE1 /* Provision Library Executable */ = {
 			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
 			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
 			files = (
 			);
 			inputFileListPaths = (
@@ -290,8 +287,8 @@
 			outputPaths = (
 			);
 			shellPath = /bin/sh;
-			showEnvVarsInLog = 0;	
 			shellScript = "# This output is used by Xcode outputs to avoid re-running this script phase.\nsh -c \"${A1ECAD1}\"";
+			showEnvVarsInLog = 0;
 		};
 		3B06AD1E1E4923F5004D2608 /* Thin Binary */ = {
 			isa = PBXShellScriptBuildPhase;

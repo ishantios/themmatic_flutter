@@ -10,6 +10,9 @@ class AppInputField extends StatelessWidget {
   final TextInputType keyboardType;
   final Widget? suffixIcon;
 
+  // 🔥 ADD THIS
+  final String? Function(String?)? validator;
+
   const AppInputField({
     super.key,
     required this.controller,
@@ -18,28 +21,28 @@ class AppInputField extends StatelessWidget {
     this.obscure = false,
     this.keyboardType = TextInputType.text,
     this.suffixIcon,
+    this.validator, // 🔥 ADD HERE
   });
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       height: 48,
-      child: TextField(
+      child: TextFormField(   // 🔥 CHANGE THIS (IMPORTANT)
         controller: controller,
         obscureText: obscure,
         keyboardType: keyboardType,
 
-        /// 🔥 INPUT TEXT FONT
+        validator: validator, // 🔥 ADD THIS
+
         style: GoogleFonts.cormorant(
           color: AppStyle.primary,
           fontSize: 18,
-          fontWeight: FontWeight.w600, // semi-bold
+          fontWeight: FontWeight.w600,
         ),
 
         decoration: InputDecoration(
           hintText: hint,
-
-          /// 🔥 HINT TEXT FONT (UPDATED)
           hintStyle: GoogleFonts.cormorant(
             color: AppStyle.black,
             fontSize: 18,
@@ -60,7 +63,6 @@ class AppInputField extends StatelessWidget {
             horizontal: 20,
           ),
 
-          /// 🔥 BORDER
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
             borderSide: const BorderSide(

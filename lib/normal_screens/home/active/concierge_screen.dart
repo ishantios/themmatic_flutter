@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:thematic_events/data/pref_services.dart';
+import 'package:thematic_events/utils/app_textstyle.dart';
+import 'package:thematic_events/utils/snakebar_messenger.dart';
 import '../../../theme/app_style.dart';
 import '../thematic_expert_screen.dart';
 import 'FAQs_screen.dart';
@@ -52,11 +55,23 @@ class _ConciergeScreenState extends State<ConciergeScreen> {
                     ),
                     Row(
                       children: [
-                        const Icon(Icons.search,
-                            color: AppStyle.primary, size: 26),
-                        const SizedBox(width: 12),
+                        // const Icon(
+                        //   Icons.search,
+                        //   size: 24,
+                        //   color: AppStyle.primary,
+                        // ),
+                        // const SizedBox(width: 12),
                         InkWell(
-                          onTap:widget.onSelectPlan,
+                          onTap: () async {
+                            final token = await PrefService.getToken();
+
+                            if (token == null || token.isEmpty) {
+                              AppSnackbar.show("Please login first");
+                              return; // ✅ better than throw
+                            } else {
+                              widget.onSelectPlan(); // ✅ CALL the function
+                            }
+                          },
                           child: Container(
                             width: 26,
                             height: 26,
@@ -81,13 +96,11 @@ class _ConciergeScreenState extends State<ConciergeScreen> {
                 child: Center(
                   child: Text(
                     'How can we assist you?',
-                    style: GoogleFonts.cormorant(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: dark
-                          ? Colors.white
-                          : AppStyle.brownDark,
-                    ),
+                    style: AppTextStyles.base( fontSize: 18,
+                      fontWeight: FontWeight.w600, color: dark
+                        ? Colors.white
+                        : AppStyle.brownDark,),
+
                   ),
                 ),
               ),
@@ -258,13 +271,13 @@ class _ConciergeScreenState extends State<ConciergeScreen> {
                             const SizedBox(height: 10),
                             GestureDetector(
                               onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                    const ThematicExpertScreen(),
-                                  ),
-                                );
+                                // Navigator.push(
+                                //   context,
+                                //   MaterialPageRoute(
+                                //     builder: (_) =>
+                                //     const ThematicExpertScreen(),
+                                //   ),
+                                // );
                               },
                               child: Container(
                                 padding:

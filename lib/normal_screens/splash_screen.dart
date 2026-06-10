@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:thematic_events/data/pref_services.dart';
 import '../theme/app_style.dart';
+import 'home/active/home_screen.dart';
 import 'welcome_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -39,7 +41,8 @@ class _SplashScreenState extends State<SplashScreen>
       begin: const Offset(0, 0.3),
       end: Offset.zero,
     ).animate(
-        CurvedAnimation(parent: _slideController, curve: Curves.easeOutCubic));
+      CurvedAnimation(parent: _slideController, curve: Curves.easeOutCubic),
+    );
 
     _dividerAnimation = CurvedAnimation(
       parent: _slideController,
@@ -47,23 +50,81 @@ class _SplashScreenState extends State<SplashScreen>
     );
 
     _fadeController.forward();
+
     Future.delayed(const Duration(milliseconds: 300), () {
       _slideController.forward();
     });
 
-    Timer(const Duration(seconds: 3), () {
-      if (mounted) {
-        Navigator.of(context).pushReplacement(
-          PageRouteBuilder(
-            pageBuilder: (_, animation, __) => const WelcomeScreen(),
-            transitionsBuilder: (_, animation, __, child) =>
-                FadeTransition(opacity: animation, child: child),
-            transitionDuration: const Duration(milliseconds: 600),
-          ),
-        );
-      }
-    });
+    /// ✅ HANDLE NAVIGATION
+    _handleNavigation();
   }
+  Future<void> _handleNavigation() async {
+    await Future.delayed(const Duration(seconds: 3));
+
+    final token = await PrefService.getToken();
+
+    if (!mounted) return;
+
+    final nextScreen =
+    (token == null || token.isEmpty)
+        ? const WelcomeScreen()
+        : const HomeScreen();
+
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder(
+        pageBuilder: (_, animation, __) => nextScreen,
+        transitionsBuilder: (_, animation, __, child) =>
+            FadeTransition(opacity: animation, child: child),
+        transitionDuration: const Duration(milliseconds: 600),
+      ),
+    );
+  }
+
+  // @override
+  // void initState() {
+  //   super.initState();
+  //
+  //   _fadeController = AnimationController(
+  //     duration: const Duration(milliseconds: 1200),
+  //     vsync: this,
+  //   );
+  //   _slideController = AnimationController(
+  //     duration: const Duration(milliseconds: 900),
+  //     vsync: this,
+  //   );
+  //
+  //   _fadeAnimation =
+  //       CurvedAnimation(parent: _fadeController, curve: Curves.easeIn);
+  //
+  //   _slideAnimation = Tween<Offset>(
+  //     begin: const Offset(0, 0.3),
+  //     end: Offset.zero,
+  //   ).animate(
+  //       CurvedAnimation(parent: _slideController, curve: Curves.easeOutCubic));
+  //
+  //   _dividerAnimation = CurvedAnimation(
+  //     parent: _slideController,
+  //     curve: const Interval(0.4, 1.0, curve: Curves.easeOut),
+  //   );
+  //
+  //   _fadeController.forward();
+  //   Future.delayed(const Duration(milliseconds: 300), () {
+  //     _slideController.forward();
+  //   });
+  //
+  //   Timer(const Duration(seconds: 3), () {
+  //     if (mounted) {
+  //       Navigator.of(context).pushReplacement(
+  //         PageRouteBuilder(
+  //           pageBuilder: (_, animation, __) => const WelcomeScreen(),
+  //           transitionsBuilder: (_, animation, __, child) =>
+  //               FadeTransition(opacity: animation, child: child),
+  //           transitionDuration: const Duration(milliseconds: 600),
+  //         ),
+  //       );
+  //     }
+  //   });
+  // }
 
   @override
   void dispose() {

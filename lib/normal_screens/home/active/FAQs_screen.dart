@@ -272,13 +272,13 @@ class _FAQsScreenState extends State<FAQsScreen> {
                             const SizedBox(height: 8),
                             GestureDetector(
                               onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                    const ThematicExpertScreen(),
-                                  ),
-                                );
+                                // Navigator.push(
+                                //   context,
+                                //   MaterialPageRoute(
+                                //     builder: (_) =>
+                                //     const ThematicExpertScreen(),
+                                //   ),
+                                // );
                               },
                               child: Container(
                                 padding:

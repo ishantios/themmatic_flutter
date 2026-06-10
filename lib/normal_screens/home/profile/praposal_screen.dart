@@ -1,61 +1,64 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+
+import 'package:thematic_events/api_services.dart';
+import 'package:thematic_events/data/models/plans_model.dart';
+import 'package:thematic_events/data/models/user_plan_model.dart';
+import 'package:thematic_events/normal_screens/home/active/home_screen.dart';
+import 'package:thematic_events/utils/app_textstyle.dart';
+
 import '../../../theme/app_style.dart';
 
-class SavedProposalScreen extends StatelessWidget {
+class SavedProposalScreen extends StatefulWidget {
   final VoidCallback onBack;
+  final Function(WeddingPlan) onEdit;
+  const SavedProposalScreen({super.key, required this.onBack, required this.onEdit});
 
-   SavedProposalScreen({super.key, required this.onBack});
+  @override
+  State<SavedProposalScreen> createState() =>
+      _SavedProposalScreenState();
+}
 
-  static const primary = AppStyle.primary;
-  static const bg = Colors.white;
+class _SavedProposalScreenState
+    extends State<SavedProposalScreen> {
+  PlanModel? planModel;
+  bool isLoading = true;
 
-  TextStyle txt(double size,
-      {FontWeight weight = FontWeight.w400,
-        Color color = const Color(0xFF4A3A3A)}) {
-    return GoogleFonts.cormorant(
-      fontSize: size,
-      fontWeight: weight,
-      color: color,
+  @override
+  void initState() {
+    super.initState();
+    fetchPlans();
+  }
+
+  Future<void> fetchPlans() async {
+    try {
+      final res = await AuthApi().userPlans();
+      setState(() {
+        planModel = res;
+        isLoading = false;
+      });
+    } catch (e) {
+      setState(() => isLoading = false);
+    }
+  }
+
+  /// ✅ TOTAL GUESTS CALCULATION
+  int _totalGuests(WeddingPlan plan) {
+    return plan.functionDetails.fold(
+      0,
+          (sum, f) => sum + f.guestCount,
     );
   }
 
-  final List<Map<String, dynamic>> proposals = [
-    {
-      "title": "Ashish & Riya Wedding",
-      "date": "Jaipur 25 May 2025",
-      "progress": 1.0,
-      "desc":
-      "Ganesh Poojan · Haldi · Sangeet Glam\nRoyal Reception",
-      "image": "assets/images/Rectangle 19410.png",
-      "draft": false
-    },
-    {
-      "title": "Haldi & Mehandi Celebration",
-      "date": "Jaipur 23 May 2025",
-      "progress": 0.6,
-      "desc": "Haldi · Mehndi",
-      "image": "assets/images/Rectangle 19410.png",
-      "draft": true
-    },
-    {
-      "title": "Sangeet Glam Evening",
-      "date": "Jaipur 24 May 2025",
-      "progress": 0.8,
-      "desc": "Indoor stage · Live Music",
-      "image": "assets/images/Rectangle 19410.png",
-      "draft": false
-    },
-  ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: bg,
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
           children: [
-
             /// 🔝 HEADER
             Padding(
               padding:
@@ -63,31 +66,41 @@ class SavedProposalScreen extends StatelessWidget {
               child: Row(
                 children: [
                   GestureDetector(
-                    onTap: onBack,
+                    onTap: widget.onBack,
                     child: const Icon(
                       Icons.arrow_back_ios_new,
-                      color: primary,
+                      color: AppStyle.black,
                       size: 20,
                     ),
                   ),
                   const SizedBox(width: 10),
                   Text(
-                    "My Saved Proposal",
-                    style: txt(22,
-                        weight: FontWeight.w600),
+                    "My Proposal",
+                    style: AppTextStyles.heading()
                   ),
                 ],
               ),
             ),
-
-            /// 📜 LIST
             Expanded(
-              child: ListView.builder(
-                padding:
-                const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: proposals.length,
-                itemBuilder: (_, i) {
-                  return _buildCard(proposals[i]);
+              child: isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : planModel == null || planModel!.data.isEmpty
+                  ? const Center(child: Text("No Plans Found"))
+                  : ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: planModel!.data.length,
+                itemBuilder: (context, index) {
+                  final plan = planModel!.data[index];
+
+                  return
+                    _PlanListCard(
+                    plan: plan,
+                    totalGuests: _totalGuests(plan),
+                    onEdit: () async {
+                      await widget.onEdit(plan);
+                    },
+                  );
+
                 },
               ),
             ),
@@ -96,12 +109,26 @@ class SavedProposalScreen extends StatelessWidget {
       ),
     );
   }
+}
+class _PlanListCard extends StatelessWidget {
+  final WeddingPlan plan;
+  final int totalGuests;
+  final VoidCallback onEdit;
 
-  /// 🔥 CARD
-  Widget _buildCard(Map item) {
-    final progress = item["progress"] as double;
+  const _PlanListCard({
+    required this.plan,
+    required this.totalGuests,
+    required this.onEdit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final image = plan.couplePhoto;
+    final title = "${plan.brideName ?? ''} & ${plan.groomName ?? ''}";
+    final city = plan.city ?? "N/A";
 
     return Container(
+      height: 150,
       margin: const EdgeInsets.only(bottom: 18),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -117,134 +144,97 @@ class SavedProposalScreen extends StatelessWidget {
       child: Row(
         children: [
 
-          /// IMAGE
+          /// 🔹 IMAGE LEFT
           ClipRRect(
             borderRadius: const BorderRadius.horizontal(
               left: Radius.circular(18),
             ),
-            child: Image.asset(
-              item["image"],
+            child: (image != null && image.isNotEmpty)
+                ? CachedNetworkImage(
+              imageUrl: image,
+              height: 150,
+              width: 120,
+              fit: BoxFit.cover,
+              placeholder: (_, __) => Container(
+                color: Colors.grey.shade300,
+                child: const Center(
+                    child: CircularProgressIndicator()),
+              ),
+              errorWidget: (_, __, ___) => const Icon(Icons.broken_image),
+            )
+                : Image.asset(
+              "assets/images/plan_card1.png",
               height: 150,
               width: 120,
               fit: BoxFit.cover,
             ),
           ),
 
-          /// CONTENT
+          /// 🔹 CONTENT RIGHT
           Expanded(
             child: Padding(
-              padding:
-              const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
               child: Column(
-                crossAxisAlignment:
-                CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
 
-                  /// TITLE
-                  Text(
-                    item["title"],
-                    style: txt(17,
-                        weight: FontWeight.w600),
+                  /// TITLE + EDIT
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.semiTitle(),
+                        ),
+                      ),
+
+                    ],
                   ),
 
                   const SizedBox(height: 4),
 
-                  /// DATE
+                  /// CITY
                   Text(
-                    item["date"],
-                    style: txt(13)
-                        .copyWith(color: Colors.grey),
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  /// PROGRESS HEADER
-                  Row(
-                    children: [
-                      Text("Planning Progress",
-                          style: txt(12)),
-                      const Spacer(),
-
-                      if (item["draft"])
-                        Container(
-                          padding:
-                          const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3),
-                          decoration: BoxDecoration(
-                            color:
-                            primary.withOpacity(0.15),
-                            borderRadius:
-                            BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            "Draft",
-                            style: txt(11,
-                                weight:
-                                FontWeight.w500)
-                                .copyWith(
-                                color: primary),
-                          ),
-                        )
-                      else
-                        Text(
-                          "${(progress * 100).toInt()}%",
-                          style: txt(12,
-                              weight: FontWeight.w600),
-                        ),
-                    ],
+                    city,
+                    style: AppTextStyles.small(color: AppStyle.black),
                   ),
 
                   const SizedBox(height: 6),
 
-                  /// PROGRESS BAR
-                  ClipRRect(
-                    borderRadius:
-                    BorderRadius.circular(6),
-                    child: LinearProgressIndicator(
-                      value: progress,
-                      minHeight: 6,
-                      backgroundColor:
-                      const Color(0xFFF1E4E6),
-                      valueColor:
-                      const AlwaysStoppedAnimation(
-                          primary),
-                    ),
-                  ),
 
-                  const SizedBox(height: 10),
 
-                  /// DESCRIPTION
+                  /// FUNCTIONS
                   Text(
-                    item["desc"],
-                    style: txt(12),
+                    plan.functions.isNotEmpty
+                        ? plan.functions.join(", ")
+                        : "No Functions",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.small(color: AppStyle.black),
                   ),
 
-                  const SizedBox(height: 12),
+                  const Spacer(),
 
                   /// BUTTON
                   Align(
-                    alignment: Alignment.centerRight,
-                    child: Container(
-                      padding:
-                      const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8),
-                      decoration: BoxDecoration(
-                        borderRadius:
-                        BorderRadius.circular(25),
-                        border: Border.all(
-                          color:
-                          primary.withOpacity(0.4),
+                    alignment: Alignment.bottomRight,
+                    child: InkWell(
+                      onTap: onEdit,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 4),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: AppStyle.primary.withOpacity(0.4),
+                          ),
                         ),
-                      ),
-                      child: Text(
-                        "View Proposal",
-                        style: txt(12,
-                            weight:
-                            FontWeight.w600)
-                            .copyWith(
-                            color: primary),
+                        child: Text(
+                          "Edit Proposal",
+                          style: AppTextStyles.small(color: AppStyle.primary),
+                        ),
                       ),
                     ),
                   ),

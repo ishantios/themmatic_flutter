@@ -1,17 +1,51 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:thematic_events/data/pref_services.dart';
 import 'package:thematic_events/normal_screens/home/profile/praposal_screen.dart';
+import 'package:thematic_events/normal_screens/home/profile/saved_screen.dart';
 import 'package:thematic_events/normal_screens/home/profile/setting_screen.dart';
+import 'package:thematic_events/normal_screens/home/profile_gate_screen.dart';
+import 'package:thematic_events/utils/app_textstyle.dart';
 import '../../../theme/app_style.dart';
 import 'edit_profile_screen.dart';
 import 'favorite_screen.dart';
 
 // ✅ ADD THESE IMPORTS (IMPORTANT)
 
+class ProfileScreen extends StatefulWidget {
+  final dynamic profileData;
+  final VoidCallback onOpenSavedPlans;
 
-class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key});
+  const ProfileScreen({
+    super.key,
+    required this.profileData,
+    required this.onOpenSavedPlans,
+  });
 
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  String? userImage;
+  String? userName;
+
+  @override
+  void initState() {
+    super.initState();
+    loadDataInit();
+  }
+
+  Future<void> loadDataInit() async
+  {
+    final image = await PrefService.getImage();
+    final name = await PrefService.getName();
+    setState(() {
+      userImage = image;
+      userName = name;
+    });
+  }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -31,11 +65,9 @@ class ProfileScreen extends StatelessWidget {
                     child: Center(
                       child: Text(
                         'Profile',
-                        style: GoogleFonts.cormorant(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w600,
+                        style: AppTextStyles.title(
                           color: AppStyle.black,
-                        ),
+                        ).copyWith(fontSize: 22),
                       ),
                     ),
                   ),
@@ -64,33 +96,72 @@ class ProfileScreen extends StatelessWidget {
             ),
 
             /// 👤 PROFILE IMAGE
-            Container(
-              width: 160,
-              height: 160,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: AppStyle.primaryLight,
-                  width: 2,
+            GestureDetector(
+              onTap: () async {
+                final userImage = await PrefService.getImage();
+                final userName = await PrefService.getName();
+                final userMobile = await PrefService.getMobile();
+
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CreateProfileScreen(
+                      mobile: userMobile ?? "",
+                      isEdit: true,
+                      initialName: userName,
+                      initialImage: userImage,
+                      onDone: (data) {
+                        loadDataInit();
+                      },
+                    ),
+                  ),
+                );
+              },
+              child: CircleAvatar(
+                radius: 80,
+                backgroundColor: AppStyle.primary,
+                child: ClipOval(
+                  child: (userImage != null && userImage!.isNotEmpty)
+                      ? CachedNetworkImage(
+                    imageUrl: userImage!,
+                    width: 160,
+                    height: 160,
+                    fit: BoxFit.cover,
+
+                    /// 🔄 LOADER
+                    placeholder: (context, url) => const Center(
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    ),
+
+                    /// ❌ ERROR
+                    errorWidget: (context, url, error) => const Icon(
+                      Icons.person,
+                      size: 60,
+                      color: Colors.white,
+                    ),
+                  )
+                      : const Icon(
+                    Icons.person,
+                    size: 60,
+                    color: Colors.white,
+                  ),
                 ),
-              ),
-              child: ClipOval(
-                child: Image.asset(
-                  'assets/images/profile_couple.png',
-                  fit: BoxFit.cover,
-                ),
-              ),
+              )
             ),
 
             const SizedBox(height: 16),
 
             /// 🧑 NAME
             Text(
-              'Riya & Ashish',
-              style: GoogleFonts.cormorant(
+              userName ??"",
+              style: AppTextStyles.title(
+                color: AppStyle.primary,
+              ).copyWith(
                 fontSize: 26,
                 fontWeight: FontWeight.w700,
-                color: AppStyle.primary,
               ),
             ),
 
@@ -99,10 +170,11 @@ class ProfileScreen extends StatelessWidget {
             /// 💎 PACKAGE
             Text(
               'Gold Wedding Package',
-              style: GoogleFonts.cormorant(
+              style: AppTextStyles.body(
+                color: AppStyle.brownDark,
+              ).copyWith(
                 fontSize: 18,
                 fontWeight: FontWeight.w500,
-                color: AppStyle.brownDark,
               ),
             ),
 
@@ -118,12 +190,20 @@ class ProfileScreen extends StatelessWidget {
                   _ProfileMenuCard(
                     icon: 'assets/images/icon_calendar.png',
                     title: 'My Proposal',
-                    subtitle: 'Valid till 30 Dec 2026',
+                    onTap: () {
+                      widget.onOpenSavedPlans(); // 🔥 go to HomeScreen state
+                    },
+                  ),
+
+                  const SizedBox(height: 14),
+                  _ProfileMenuCard(
+                    icon: 'assets/images/Save.png',
+                    title: 'My Saved Moments',
                     onTap: () {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => SavedProposalScreen(
+                          builder: (_) => SavedScreen(
                             onBack: () => Navigator.pop(context),
                           ),
                         ),
@@ -136,7 +216,7 @@ class ProfileScreen extends StatelessWidget {
                   /// ❤️ MY FAVORITES
                   _ProfileMenuCard(
                     icon: 'assets/images/icon_heart.png',
-                    title: 'My Favorites',
+                    title: 'My Favorites Moments',
                     onTap: () {
                       Navigator.push(
                         context,
@@ -155,12 +235,23 @@ class ProfileScreen extends StatelessWidget {
                   _ProfileMenuCard(
                     icon: 'assets/images/Edit Profile.png',
                     title: 'Edit Profile',
-                    onTap: () {
+                    onTap: () async {
+                      final userImage = await PrefService.getImage();
+                      final userName = await PrefService.getName();
+                      final userMobile = await PrefService.getToken();
                       Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) =>
-                          const EditProfileScreen(),
+                           CreateProfileScreen(
+                            mobile: userMobile!,
+                            isEdit: true,
+                            initialName: userName,
+                            initialImage: userImage,
+                             onDone: (data) {
+                               loadDataInit();
+                             },
+                          )
                         ),
                       );
                     },
@@ -185,6 +276,7 @@ class _ProfileMenuCard extends StatelessWidget {
   final String? subtitle;
   final VoidCallback onTap;
 
+
   const _ProfileMenuCard({
     required this.icon,
     required this.title,
@@ -199,7 +291,7 @@ class _ProfileMenuCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       child: Container(
         padding: const EdgeInsets.symmetric(
-            vertical: 16, horizontal: 16),
+            vertical: 12, horizontal: 12),
         decoration: BoxDecoration(
           color: AppStyle.white,
           borderRadius: BorderRadius.circular(16),
@@ -213,8 +305,8 @@ class _ProfileMenuCard extends StatelessWidget {
             /// ICON
             Image.asset(
               icon,
-              width: 26,
-              height: 26,
+              width: 20,
+              height: 20,
               color: AppStyle.primary,
             ),
 
@@ -228,19 +320,12 @@ class _ProfileMenuCard extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: GoogleFonts.cormorant(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: AppStyle.black,
-                    ),
+                    style: AppTextStyles.title(color: AppStyle.black),
                   ),
                   if (subtitle != null)
                     Text(
                       subtitle!,
-                      style: GoogleFonts.cormorant(
-                        fontSize: 14,
-                        color: AppStyle.primary,
-                      ),
+                      style: AppTextStyles.subtitle(color: AppStyle.primary),
                     ),
                 ],
               ),
