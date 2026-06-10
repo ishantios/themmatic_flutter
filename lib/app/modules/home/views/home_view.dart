@@ -46,7 +46,11 @@ class _HomeViewState extends State<HomeView> {
                   // ── Search Bar ──────────────────────────────────────────
                   Padding(
                     padding: EdgeInsets.only(
-                        left: 20.w, right: 20.w, top: 10.h, bottom: 10.h),
+                      left: 20.w,
+                      right: 20.w,
+                      top: 10.h,
+                      bottom: 10.h,
+                    ),
                     child: GestureDetector(
                       onTap: () async {
                         final prefs = await SharedPreferences.getInstance();
@@ -71,15 +75,22 @@ class _HomeViewState extends State<HomeView> {
                             enabled: false,
                             decoration: InputDecoration(
                               hintText:
-                              "Search cafes, bars, lounges, artists...",
+                                  "Search cafes, bars, lounges, artists...",
                               hintStyle: PopRegu.copyWith(
-                                  color: Colors.black87, fontSize: 12.sp),
-                              prefixIcon: Icon(Icons.search,
-                                  color: Colors.black87, size: 15.sp),
+                                color: Colors.black87,
+                                fontSize: 12.sp,
+                              ),
+                              prefixIcon: Icon(
+                                Icons.search,
+                                color: Colors.black87,
+                                size: 15.sp,
+                              ),
                               border: InputBorder.none,
                               isDense: true,
                               contentPadding: EdgeInsets.symmetric(
-                                  vertical: 7.h, horizontal: 0),
+                                vertical: 7.h,
+                                horizontal: 0,
+                              ),
                               disabledBorder: InputBorder.none,
                             ),
                           ),
@@ -105,8 +116,8 @@ class _HomeViewState extends State<HomeView> {
                     child: Row(
                       children: [
                         const Expanded(
-                            child: Divider(
-                                color: Colors.black, thickness: 0.5)),
+                          child: Divider(color: Colors.black, thickness: 0.5),
+                        ),
                         Padding(
                           padding: EdgeInsets.symmetric(horizontal: 15.w),
                           child: Text(
@@ -120,8 +131,8 @@ class _HomeViewState extends State<HomeView> {
                           ),
                         ),
                         const Expanded(
-                            child: Divider(
-                                color: Colors.black, thickness: 0.5)),
+                          child: Divider(color: Colors.black, thickness: 0.5),
+                        ),
                       ],
                     ),
                   ),
@@ -131,8 +142,7 @@ class _HomeViewState extends State<HomeView> {
                   // ── Trending cards — filtered by selected category ───────
                   Obx(() {
                     final socialController = Get.find<SocialController>();
-                    final selectedCatId =
-                        controller.selectedCategoryId.value;
+                    final selectedCatId = controller.selectedCategoryId.value;
 
                     var list = socialController.socials.toList();
 
@@ -145,8 +155,7 @@ class _HomeViewState extends State<HomeView> {
                     if (socialController.isLoading.value) {
                       return SizedBox(
                         height: 450.h,
-                        child: const Center(
-                            child: CircularProgressIndicator()),
+                        child: const Center(child: CircularProgressIndicator()),
                       );
                     }
 
@@ -157,15 +166,20 @@ class _HomeViewState extends State<HomeView> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.storefront_outlined,
-                                  size: 48.sp, color: Colors.black26),
+                              Icon(
+                                Icons.storefront_outlined,
+                                size: 48.sp,
+                                color: Colors.black26,
+                              ),
                               SizedBox(height: 12.h),
                               Text(
                                 selectedCatId.isNotEmpty
                                     ? 'No venues in this category'
                                     : 'No venues available',
                                 style: TextStyle(
-                                    color: Colors.grey, fontSize: 14.sp),
+                                  color: Colors.grey,
+                                  fontSize: 14.sp,
+                                ),
                               ),
                             ],
                           ),
@@ -182,20 +196,16 @@ class _HomeViewState extends State<HomeView> {
                         itemBuilder: (context, index) {
                           final social = list[index];
                           return Padding(
-                            padding:
-                            EdgeInsets.symmetric(horizontal: 12.w),
+                            padding: EdgeInsets.symmetric(horizontal: 12.w),
                             child: Obx(() {
-                              final coverUrl = socialController
-                                  .socialCoverUrls[social.id] ??
+                              final coverUrl =
+                                  socialController.socialCoverUrls[social.id] ??
                                   '';
                               return GestureDetector(
                                 onTap: () {
-                                  socialController
-                                      .fetchSocialById(social.id);
-                                  socialController
-                                      .fetchActiveUsers(social.id);
-                                  Get.toNamed(Routes.social,
-                                      arguments: social);
+                                  socialController.fetchSocialById(social.id);
+                                  socialController.fetchActiveUsers(social.id);
+                                  Get.toNamed(Routes.social, arguments: social);
                                 },
                                 child: _FlipCard(
                                   social: social,
@@ -245,11 +255,7 @@ class _HomeViewState extends State<HomeView> {
                     ),
                   ),
                   SizedBox(height: 6.h),
-                  Container(
-                    width: 36.w,
-                    height: 8.h,
-                    color: Colors.grey.shade200,
-                  ),
+                  Container(width: 36.w, height: 8.h, color: Colors.grey),
                 ],
               );
             }),
@@ -277,9 +283,7 @@ class _HomeViewState extends State<HomeView> {
             margin: EdgeInsets.symmetric(horizontal: 5.w),
             padding: EdgeInsets.symmetric(vertical: 6.h),
             decoration: BoxDecoration(
-              color: isSelected
-                  ? const Color(0xFF2F5D62)
-                  : Colors.transparent,
+              color: isSelected ? const Color(0xFF2F5D62) : Colors.transparent,
               borderRadius: BorderRadius.circular(12.r),
               border: Border.all(
                 color: isSelected
@@ -298,8 +302,8 @@ class _HomeViewState extends State<HomeView> {
                   child: Text(
                     label,
                     textAlign: TextAlign.center,
-                    maxLines: 1,                      // ✅ FIXED: 2 → 1
-                    overflow: TextOverflow.ellipsis,  // ✅ long name → ...
+                    maxLines: 2, // ✅ FIXED: 2 → 1
+                    overflow: TextOverflow.ellipsis, // ✅ long name → ...
                     style: PopMedium.copyWith(
                       fontSize: 9.sp,
                       fontWeight: FontWeight.w500,
@@ -374,8 +378,11 @@ class _HomeViewState extends State<HomeView> {
       title: Obx(() {
         return Row(
           children: [
-            Icon(Icons.location_on,
-                color: const Color(0xFFABAAB3), size: 28.sp),
+            Icon(
+              Icons.location_on,
+              color: const Color(0xFFABAAB3),
+              size: 28.sp,
+            ),
             SizedBox(width: 6.w),
             Flexible(
               child: Column(
@@ -396,11 +403,18 @@ class _HomeViewState extends State<HomeView> {
                     onTap: () => debugPrint("Change Location"),
                     child: Row(
                       children: [
-                        Text("Change",
-                            style: PopMdm.copyWith(
-                                fontSize: 12.sp, color: Colors.grey)),
-                        Icon(Icons.keyboard_arrow_down,
-                            size: 16.sp, color: Colors.grey),
+                        Text(
+                          "Change",
+                          style: PopMdm.copyWith(
+                            fontSize: 12.sp,
+                            color: Colors.grey,
+                          ),
+                        ),
+                        Icon(
+                          Icons.keyboard_arrow_down,
+                          size: 16.sp,
+                          color: Colors.grey,
+                        ),
                       ],
                     ),
                   ),
@@ -422,8 +436,11 @@ class _HomeViewState extends State<HomeView> {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Image.asset("assets/image/check-out.png",
-                    width: 23.w, height: 23.h),
+                Image.asset(
+                  "assets/image/check-out.png",
+                  width: 23.w,
+                  height: 23.h,
+                ),
               ],
             ),
           );
@@ -435,8 +452,11 @@ class _HomeViewState extends State<HomeView> {
           onTap: () {},
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 0.w),
-            child: Icon(Icons.favorite_border,
-                color: const Color(0xFF303C42), size: 25.sp),
+            child: Icon(
+              Icons.favorite_border,
+              color: const Color(0xFF303C42),
+              size: 25.sp,
+            ),
           ),
         ),
 
@@ -444,8 +464,11 @@ class _HomeViewState extends State<HomeView> {
           onTap: () {},
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 4.w),
-            child: Icon(Icons.notifications_none,
-                color: const Color(0xFF303C42), size: 25.sp),
+            child: Icon(
+              Icons.notifications_none,
+              color: const Color(0xFF303C42),
+              size: 25.sp,
+            ),
           ),
         ),
 
@@ -504,12 +527,16 @@ class _HomeViewState extends State<HomeView> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.storefront_outlined,
-                    size: 28.sp, color: Colors.black38),
+                Icon(
+                  Icons.storefront_outlined,
+                  size: 28.sp,
+                  color: Colors.black38,
+                ),
                 SizedBox(height: 6.h),
-                Text('No nearby venues found',
-                    style:
-                    TextStyle(fontSize: 11.sp, color: Colors.black45)),
+                Text(
+                  'No nearby venues found',
+                  style: TextStyle(fontSize: 11.sp, color: Colors.black45),
+                ),
               ],
             ),
           ),
@@ -569,15 +596,19 @@ class _HomeViewState extends State<HomeView> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                      fontSize: 10.sp,
-                                      color: Colors.black54),
+                                    fontSize: 10.sp,
+                                    color: Colors.black54,
+                                  ),
                                 ),
                               ),
                               SizedBox(height: 4.h),
                               Row(
                                 children: [
-                                  Icon(Icons.access_time,
-                                      size: 9.sp, color: Colors.black45),
+                                  Icon(
+                                    Icons.access_time,
+                                    size: 9.sp,
+                                    color: Colors.black45,
+                                  ),
                                   SizedBox(width: 3.w),
                                   Flexible(
                                     child: Text(
@@ -585,8 +616,9 @@ class _HomeViewState extends State<HomeView> {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                          fontSize: 8.sp,
-                                          color: Colors.black54),
+                                        fontSize: 8.sp,
+                                        color: Colors.black54,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -595,14 +627,18 @@ class _HomeViewState extends State<HomeView> {
                               if (social.distanceKm != null)
                                 Row(
                                   children: [
-                                    Icon(Icons.near_me,
-                                        size: 9.sp, color: Colors.black45),
+                                    Icon(
+                                      Icons.near_me,
+                                      size: 9.sp,
+                                      color: Colors.black45,
+                                    ),
                                     SizedBox(width: 3.w),
                                     Text(
                                       social.formattedDistance,
                                       style: TextStyle(
-                                          fontSize: 8.sp,
-                                          color: Colors.black45),
+                                        fontSize: 8.sp,
+                                        color: Colors.black45,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -615,41 +651,40 @@ class _HomeViewState extends State<HomeView> {
                                 return GestureDetector(
                                   onTap: isCheckingIn
                                       ? null
-                                      : () => socialController
-                                      .handleCheckIn(social.id),
+                                      : () => socialController.handleCheckIn(
+                                          social.id,
+                                        ),
                                   child: AnimatedContainer(
-                                    duration:
-                                    const Duration(milliseconds: 200),
+                                    duration: const Duration(milliseconds: 200),
                                     width: 75.w,
                                     height: 25.h,
                                     decoration: BoxDecoration(
                                       color: isCheckedIn
                                           ? Colors.green
                                           : Colors.black,
-                                      borderRadius:
-                                      BorderRadius.circular(4.r),
+                                      borderRadius: BorderRadius.circular(4.r),
                                     ),
                                     alignment: Alignment.center,
                                     child: isCheckingIn
                                         ? SizedBox(
-                                      width: 10.w,
-                                      height: 10.w,
-                                      child:
-                                      const CircularProgressIndicator(
-                                        strokeWidth: 1.5,
-                                        color: Colors.white,
-                                      ),
-                                    )
+                                            width: 10.w,
+                                            height: 10.w,
+                                            child:
+                                                const CircularProgressIndicator(
+                                                  strokeWidth: 1.5,
+                                                  color: Colors.white,
+                                                ),
+                                          )
                                         : Text(
-                                      isCheckedIn
-                                          ? 'Check-Out'
-                                          : 'Check-In',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 7.sp,
-                                      ),
-                                    ),
+                                            isCheckedIn
+                                                ? 'Check-Out'
+                                                : 'Check-In',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 7.sp,
+                                            ),
+                                          ),
                                   ),
                                 );
                               }),
@@ -659,19 +694,18 @@ class _HomeViewState extends State<HomeView> {
                         SizedBox(width: 8.w),
                         Obx(() {
                           final url =
-                              socialController.socialCoverUrls[social.id] ??
-                                  '';
+                              socialController.socialCoverUrls[social.id] ?? '';
                           return ClipRRect(
                             borderRadius: BorderRadius.circular(10.r),
                             child: url.isNotEmpty
                                 ? Image.network(
-                              url,
-                              height: 102.h,
-                              width: 106.w,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) =>
-                                  _imageFallback(),
-                            )
+                                    url,
+                                    height: 102.h,
+                                    width: 106.w,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) =>
+                                        _imageFallback(),
+                                  )
                                 : _imageFallback(),
                           );
                         }),
@@ -688,7 +722,7 @@ class _HomeViewState extends State<HomeView> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(
                 list.length > 5 ? 5 : list.length,
-                    (i) => Container(
+                (i) => Container(
                   margin: EdgeInsets.symmetric(horizontal: 3.w),
                   width: 5.w,
                   height: 5.w,
@@ -723,9 +757,12 @@ class _HomeViewState extends State<HomeView> {
     final checkedInId = socialController.activeCheckInSocialId.value;
 
     if (checkedInId.isEmpty) {
-      Get.snackbar('Not Checked In', 'You are not checked in to any venue.',
-          snackPosition: SnackPosition.TOP,
-          duration: const Duration(seconds: 2));
+      Get.snackbar(
+        'Not Checked In',
+        'You are not checked in to any venue.',
+        snackPosition: SnackPosition.TOP,
+        duration: const Duration(seconds: 2),
+      );
       return;
     }
 
@@ -735,12 +772,12 @@ class _HomeViewState extends State<HomeView> {
         final RxBool isLoading = false.obs;
         return Dialog(
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16.r)),
+            borderRadius: BorderRadius.circular(16.r),
+          ),
           elevation: 0,
           backgroundColor: Colors.white,
           child: Container(
-            padding:
-            EdgeInsets.symmetric(horizontal: 24.w, vertical: 32.h),
+            padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 32.h),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -748,16 +785,17 @@ class _HomeViewState extends State<HomeView> {
                   "Are you sure you want to Check Out?",
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      fontSize: 18.sp,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.black),
+                    fontSize: 18.sp,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.black,
+                  ),
                 ),
                 SizedBox(height: 30.h),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Obx(
-                          () => SizedBox(
+                      () => SizedBox(
                         width: 100.w,
                         height: 45.h,
                         child: ElevatedButton(
@@ -766,33 +804,40 @@ class _HomeViewState extends State<HomeView> {
                             foregroundColor: Colors.white,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
-                                borderRadius:
-                                BorderRadius.circular(15.r)),
+                              borderRadius: BorderRadius.circular(15.r),
+                            ),
                           ),
                           onPressed: isLoading.value
                               ? null
                               : () async {
-                            isLoading.value = true;
-                            try {
-                              Navigator.of(context,
-                                  rootNavigator: true)
-                                  .pop();
-                              await socialController
-                                  .doCheckOut(checkedInId);
-                            } catch (_) {}
-                            isLoading.value = false;
-                          },
+                                  isLoading.value = true;
+                                  try {
+                                    Navigator.of(
+                                      context,
+                                      rootNavigator: true,
+                                    ).pop();
+                                    await socialController.doCheckOut(
+                                      checkedInId,
+                                    );
+                                  } catch (_) {}
+                                  isLoading.value = false;
+                                },
                           child: isLoading.value
                               ? SizedBox(
-                            width: 20.w,
-                            height: 20.w,
-                            child: const CircularProgressIndicator(
-                                color: Colors.white, strokeWidth: 2),
-                          )
-                              : Text("Yes",
-                              style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 18.sp)),
+                                  width: 20.w,
+                                  height: 20.w,
+                                  child: const CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : Text(
+                                  "Yes",
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 18.sp,
+                                  ),
+                                ),
                         ),
                       ),
                     ),
@@ -802,18 +847,20 @@ class _HomeViewState extends State<HomeView> {
                       height: 45.h,
                       child: OutlinedButton(
                         style: OutlinedButton.styleFrom(
-                          side: BorderSide(
-                              color: Colors.black, width: 1.5.w),
+                          side: BorderSide(color: Colors.black, width: 1.5.w),
                           shape: RoundedRectangleBorder(
-                              borderRadius:
-                              BorderRadius.circular(15.r)),
+                            borderRadius: BorderRadius.circular(15.r),
+                          ),
                         ),
                         onPressed: () => Navigator.pop(context),
-                        child: Text("No",
-                            style: TextStyle(
-                                color: Colors.black,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 18.sp)),
+                        child: Text(
+                          "No",
+                          style: TextStyle(
+                            color: Colors.black,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 18.sp,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -894,10 +941,10 @@ class _FlipCardState extends State<_FlipCard>
             child: isFrontVisible
                 ? _buildFront()
                 : Transform(
-              transform: Matrix4.identity()..rotateY(pi),
-              alignment: Alignment.center,
-              child: _buildBack(),
-            ),
+                    transform: Matrix4.identity()..rotateY(pi),
+                    alignment: Alignment.center,
+                    child: _buildBack(),
+                  ),
           );
         },
       ),
@@ -911,9 +958,11 @@ class _FlipCardState extends State<_FlipCard>
         fit: StackFit.expand,
         children: [
           widget.coverUrl.isNotEmpty
-              ? Image.network(widget.coverUrl,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => _imageFallback())
+              ? Image.network(
+                  widget.coverUrl,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => _imageFallback(),
+                )
               : _imageFallback(),
           Container(
             decoration: BoxDecoration(
@@ -937,15 +986,18 @@ class _FlipCardState extends State<_FlipCard>
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16.sp,
-                        fontWeight: FontWeight.bold),
+                      color: Colors.white,
+                      fontSize: 16.sp,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 SizedBox(width: 8.w),
                 Container(
                   padding: EdgeInsets.symmetric(
-                      horizontal: 12.w, vertical: 6.h),
+                    horizontal: 12.w,
+                    vertical: 6.h,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black.withOpacity(0.55),
                     borderRadius: BorderRadius.circular(20.r),
@@ -955,11 +1007,14 @@ class _FlipCardState extends State<_FlipCard>
                     children: [
                       Icon(Icons.people, color: Colors.white, size: 14.sp),
                       SizedBox(width: 4.w),
-                      Text("Live Crowd",
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 12.sp,
-                              fontWeight: FontWeight.w500)),
+                      Text(
+                        "Live Crowd",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12.sp,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
                     ],
                   ),
                 ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -96,6 +97,7 @@ class OtpView extends GetView<OtpController> {
                             focusNode: controller.focusNodes[index],
                             onChanged: (value) =>
                                 controller.onOtpChange(value, index),
+                            onBackspace: () => controller.onBackspace(index), // 👈 added
                           );
                         }),
                       ),
@@ -253,7 +255,7 @@ class OtpView extends GetView<OtpController> {
                       onTap: isActive && !isLoading
                           ? () => controller.submitOtp()
                           : null,
-                     // onTap: () => Get.toNamed(Routes.intro), //without API login
+                      // onTap: () => Get.toNamed(Routes.intro), //without API login
                       child: Container(
                         width: 42.w,
                         height: 42.h,
@@ -290,16 +292,38 @@ class OtpView extends GetView<OtpController> {
 }
 
 // ── OTP Box Widget ────────────────────────────────────────────────────────
-class _OtpBox extends StatelessWidget {
+class _OtpBox extends StatefulWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
   final ValueChanged<String> onChanged;
+  final VoidCallback onBackspace;
 
   const _OtpBox({
     required this.controller,
     required this.focusNode,
     required this.onChanged,
+    required this.onBackspace,
   });
+
+  @override
+  State<_OtpBox> createState() => _OtpBoxState();
+}
+
+class _OtpBoxState extends State<_OtpBox> {
+  @override
+  void initState() {
+    super.initState();
+    // 👇 added: backspace on empty box → go to previous
+    widget.focusNode.onKeyEvent = (node, event) {
+      if (event is KeyDownEvent &&
+          event.logicalKey == LogicalKeyboardKey.backspace &&
+          widget.controller.text.isEmpty) {
+        widget.onBackspace();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -313,8 +337,8 @@ class _OtpBox extends StatelessWidget {
       ),
       child: Center(
         child: TextField(
-          controller: controller,
-          focusNode: focusNode,
+          controller: widget.controller,
+          focusNode: widget.focusNode,
           keyboardType: TextInputType.number,
           textAlign: TextAlign.center,
           textAlignVertical: TextAlignVertical.center,
@@ -335,7 +359,7 @@ class _OtpBox extends StatelessWidget {
             focusedBorder: InputBorder.none,
             filled: false,
           ),
-          onChanged: onChanged,
+          onChanged: widget.onChanged,
         ),
       ),
     );

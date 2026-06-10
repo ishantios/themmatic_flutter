@@ -27,8 +27,7 @@ class OtpController extends GetxController {
   final List<TextEditingController> otpControllers =
   List.generate(6, (_) => TextEditingController());
 
-  final List<FocusNode> focusNodes =
-  List.generate(6, (_) => FocusNode());
+  final List<FocusNode> focusNodes = List.generate(6, (_) => FocusNode());
 
   @override
   void onInit() {
@@ -97,6 +96,14 @@ class OtpController extends GetxController {
       }
     } else {
       if (index > 0) focusNodes[index - 1].requestFocus();
+    }
+  }
+
+  // 👇 added: called when backspace pressed on an already-empty box
+  void onBackspace(int index) {
+    if (index > 0) {
+      otpControllers[index - 1].clear();
+      focusNodes[index - 1].requestFocus();
     }
   }
 
@@ -290,18 +297,15 @@ class OtpController extends GetxController {
           break;
 
         case 410:
-          errorMessage.value =
-          'OTP has expired. Tap Resend to get a new one.';
+          errorMessage.value = 'OTP has expired. Tap Resend to get a new one.';
           break;
 
         case 422:
-          errorMessage.value =
-          'Invalid input. Please check and try again.';
+          errorMessage.value = 'Invalid input. Please check and try again.';
           break;
 
         case 429:
-          errorMessage.value =
-          'Too many attempts. Please wait and try again.';
+          errorMessage.value = 'Too many attempts. Please wait and try again.';
           break;
 
         case 500:
